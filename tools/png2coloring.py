@@ -18,7 +18,7 @@ It also writes a preview PNG of what it found: each colorable area in its own
 color, small areas circled in red, and removed specks circled in blue.
 
 Usage:
-  python tools/png2coloring.py drawing.png                 # writes drawing.svg, drawing.preview.png
+  python tools/png2coloring.py drawing.png                 # writes drawing.svg and drawing.preview.png
   python tools/png2coloring.py drawing.jpg -o app/src/main/assets/drawing.svg
   python tools/png2coloring.py drawing.jpg --small-white color --close-gaps 2
 
@@ -50,7 +50,8 @@ def parse_args(argv):
         description="Turn a line drawing (PNG/JPG) into a coloring-page SVG for the coloring book app.")
     p.add_argument("image", type=Path, help="line drawing: dark lines on a light background")
     p.add_argument("-o", "--output", type=Path, help="SVG to write (default: next to the image)")
-    p.add_argument("--preview", type=Path, help="preview PNG to write (default: <output>.preview.png)")
+    p.add_argument("--preview", type=Path,
+                   help="preview PNG to write (default: next to the image, <image>.preview.png)")
     p.add_argument("--size", type=int, default=1000,
                    help="longest side of the SVG, in SVG pixels (default 1000). The app hit-tests "
                         "taps at this resolution")
@@ -157,7 +158,9 @@ def centroid_radius(box):
 def main(argv=None):
     args = parse_args(argv)
     out = args.output or args.image.with_suffix(".svg")
-    preview = args.preview or out.with_suffix(".preview.png")
+    # Next to the source image, not the SVG: an SVG written into the app's assets
+    # would otherwise get a preview PNG bundled into the app beside it.
+    preview = args.preview or args.image.with_suffix(".preview.png")
 
     image = load_gray(args.image)
     # Work at a resolution where lines are a few pixels wide: small images are

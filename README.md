@@ -5,6 +5,81 @@ Used libraries from:
 https://github.com/Pixplicity/sharp  
 https://github.com/chrisbanes/PhotoView  
 
+## How To Import .png/.jpg Files
+
+You can turn a line drawing (dark lines on a light background, PNG or JPG) into a coloring page. The converter,
+`tools/png2coloring.py`, makes every enclosed area of the drawing a region you can tap to color, and keeps the lines
+black on top.
+
+**1. One-time setup** (needs Python 3), from the repo root:
+
+```powershell
+# PowerShell
+python -m venv tools\.venv
+tools\.venv\Scripts\python -m pip install -r tools\requirements.txt
+```
+
+```sh
+# Git Bash
+python -m venv tools/.venv
+tools/.venv/Scripts/python -m pip install -r tools/requirements.txt
+```
+
+**2. Pick a drawing.** Clean, closed outlines work best: coloring-book pages, clip art, ink drawings, scans with
+a white background. Photos, pencil shading and cross-hatching don't work. Make sure you have the rights to use it.
+
+**3. Convert it** straight into the app's assets. Use a lowercase file name without spaces:
+
+```powershell
+tools\.venv\Scripts\python tools\png2coloring.py C:\path\to\dog.jpg -o app\src\main\assets\dog.svg
+```
+
+It prints a summary, for example:
+
+```
+dog.jpg: 900x900 working pixels (upscaled 1x), threshold 128
+  colorable areas:    31
+  small white areas:  6 (kept as fixed white; red circles in the preview)
+  black dots kept:    4 (solid black)
+  specks removed:     39 (under 8 px; blue circles in the preview)
+```
+
+**4. Check the preview**, `dog.preview.png`, written next to the source image. Each colorable area has its own
+color, the outside of the drawing is light gray, small enclosed areas are circled in red, and specks removed
+as noise are circled in blue. If something looks wrong, run step 3 again with one of these options:
+
+| You see in the preview | Try |
+|---|---|
+| Two areas that should be separate have one color, or an area is gray like the outside (a gap in a line let it leak) | `--close-gaps 2` (or 3) |
+| Lines are broken up or missing (faint or gray lines) | `--threshold 180` (higher counts more gray as line) |
+| Lots of small areas or noise (shading, paper texture) | `--threshold 90` (lower), or `--min-area 400` |
+| A tiny white area you want colorable, such as an eye's iris | `--small-white color` |
+| Tiny white areas you would rather have black | `--small-white black` |
+| A real dot was removed as a speck (blue circle) | `--min-dot 2` |
+
+Run `tools\.venv\Scripts\python tools\png2coloring.py --help` for every option.
+
+**5. Add it to the picture menu.** In `app/src/main/java/ml/fomi/apps/coloringbook/MainActivity.java`, add the
+file name to `COLORING_FILES` and the menu name to `COLORING_FILE_NAMES`, in the same position:
+
+```java
+private static final String[] COLORING_FILES = {
+    "Gerald_G_Beach_Trip_2.svg", "alien.svg", "ul.svg", "roller-skates-svgrepo-com.svg",
+    "skate-panda.svg", "dog.svg"
+};
+private static final String[] COLORING_FILE_NAMES = {
+    "Beach Trip", "Alien", "UL", "Skates", "Skate Panda", "Dog"
+};
+```
+
+Colors are saved per file name, so renaming the SVG later starts that picture over.
+
+**6. Build and install** with a phone or emulator connected: `./gradlew installDebug` in Git Bash (the repo has
+no `gradlew.bat`, so PowerShell can't run it), or **Run** in Android Studio.
+
+**7. Open it** from the menu: **Select image**, then your picture. A picture the app hasn't seen before opens
+with random colors; choose **Clear all** for a white page to color.
+
 **Tap-to-Sector Flow**
 
 PhotoViewAttacher delivers (x, y) as 0.0–1.0 fractions of drawable size
@@ -36,31 +111,3 @@ edge return -1 (invalid). This is correct — avoids off-by-one out-of-bounds.
 
 **Overall**: The design of encoding sector IDs as pixel colors in a hidden bitmap is a clean O(1)
 hit-test approach, and the anti-aliasing-off setting prevents ambiguous boundary pixels.
-
-## Making new coloring pages
-
-`tools/png2coloring.py` turns a line drawing (PNG or JPG, dark lines on a light background) into an SVG the app
-can color. Each enclosed area becomes a colorable path with an `id`, and the lines become one black path on top.
-
-```sh
-python -m venv tools/.venv                                   # once
-tools/.venv/Scripts/python -m pip install -r tools/requirements.txt
-
-tools/.venv/Scripts/python tools/png2coloring.py drawing.jpg -o app/src/main/assets/drawing.svg
-```
-
-It prints what it found and writes `drawing.preview.png`, with each colorable area in its own color, small
-enclosed areas circled in red and removed specks circled in blue. Check the preview, then adjust:
-
-- `--close-gaps PX` (default 1): closes small gaps in lines so neighboring areas don't merge. Raise it if two
-  areas that should be separate share one color in the preview.
-- `--threshold N` (default: automatic): gray level below which a pixel is ink. Lower it for gray shading or
-  paper texture, raise it for faint lines.
-- `--small-white white|black|color` (default `white`): what to do with small enclosed areas, such as the glint
-  in an eye. `white` leaves them white and not colorable, `black` fills them in, and `color` makes them
-  colorable (they can be tapped when zoomed in).
-- `--min-dot PX` and `--min-area PX`: the size limits for specks removed as noise and for "small" areas.
-  Black dots above the speck size, such as pupils, are kept as solid black.
-
-Then add the file to `COLORING_FILES` and `COLORING_FILE_NAMES` in `MainActivity`. Clean, closed outlines
-work best; photos and shaded drawings don't.
