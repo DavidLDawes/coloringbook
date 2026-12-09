@@ -54,5 +54,5 @@ This is an Android coloring book application that allows users to color SVG vect
 ## Special Configurations
 
 - **Gradle Properties**: Custom JVM args for memory management, parallel builds enabled
-- **JitPack**: Used for dependency resolution with auth token
+- **Repositories**: Dependencies resolve from Google and Maven Central only; PhotoView and Sharp are local modules, so JitPack is not used. Never commit tokens to `gradle.properties`: put any needed credentials in `~/.gradle/gradle.properties`
 - **GitHub Actions**: Has CI workflows for Android builds (`android.yml`, `gradle.yml`)
