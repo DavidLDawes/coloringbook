@@ -2,13 +2,19 @@ name: Claude Code Review
 
 on:
   pull_request:
-    types: [opened, synchronize]
-    # Optional: Only run on specific file changes
-    # paths:
-    #   - "src/**/*.ts"
-    #   - "src/**/*.tsx"
-    #   - "src/**/*.js"
-    #   - "src/**/*.jsx"
+    # Review once when a PR is opened, not again on every push, to limit cost.
+    # For a fresh review after more pushes, comment "@claude review" (claude.yml).
+    types: [opened]
+    # Only review PRs that touch code or build files. SVG assets are excluded
+    # because they are large (ul.svg is ~320 KB) and expensive to read.
+    paths:
+      - "app/src/**"
+      - "!app/src/main/assets/**"
+      - "photoview/src/**"
+      - "**/*.gradle"
+      - "gradle.properties"
+      - "gradle/**"
+      - ".github/workflows/claude-code-review.yml"
 
 jobs:
   claude-review:
@@ -37,8 +43,15 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           
-          # Optional: Specify model (defaults to Claude Sonnet 4, uncomment for Claude Opus 4)
-          # model: "claude-opus-4-20250514"
+          # Use Haiku 5.5 ($0.10 / $0.50 per million input / output tokens) to keep
+          # a review under about $0.05. Unset, the action defaults to
+          # claude-sonnet-4-20250514 ($3 / $15).
+          model: "claude-haiku-5-5"
+          # Claude Code also makes small background calls with a separate
+          # "small fast" model; point those at Haiku 5.5 too, since the default
+          # baked into this older action version may be retired.
+          claude_env: |
+            ANTHROPIC_SMALL_FAST_MODEL: claude-haiku-5-5
           
           # Direct prompt for automated review (no @claude mention needed)
           direct_prompt: |
