@@ -96,3 +96,7 @@ fabric.properties
 /vectorimage/build/
 /.idea/
 /app/libs/
+
+# Python environment for tools/
+tools/.venv/
+__pycache__/
