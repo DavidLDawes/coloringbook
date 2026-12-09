@@ -16,6 +16,8 @@
     <string name="hide_brush">Hide color picker</string>
     <string name="set_zoom">Set zoom</string>
     <string name="zoom_label">Zoom: %1$.1f×</string>
+    <string name="gray_colors">Gray colors</string>
+    <string name="select_gray">Tap black, white, or a gray:</string>
     <string-array name="text_about">
         <item>Coloring book\n</item>
         <item>@string/app_name</item>

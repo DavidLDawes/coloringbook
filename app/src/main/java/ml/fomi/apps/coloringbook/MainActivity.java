@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatDialog;
 import androidx.appcompat.widget.AppCompatCheckBox;
 import androidx.appcompat.widget.Toolbar;
 import android.text.util.Linkify;
+import android.view.Gravity;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -51,7 +52,6 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
 
     private ImageView imageViewLeft;
     private ImageView imageViewRight;
-    private LinearLayout llLeft;
 
     private boolean brushVisible = true;
 
@@ -73,18 +73,8 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
         getSupportActionBar().setLogo(R.mipmap.ic_launcher);
         getSupportActionBar().setDisplayUseLogoEnabled(true);
 
-        TextView textViewLeftBlack = findViewById(R.id.textView_black);
-        ImageView imageViewGray    = findViewById(R.id.imageView_gray);
-        TextView textViewLeftWhite = findViewById(R.id.textView_white);
         imageViewLeft  = findViewById(R.id.imageView_left);
         imageViewRight = findViewById(R.id.imageView_right);
-        llLeft         = findViewById(R.id.ll_left);
-
-        final GradientDrawable drawableGray = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0xFF000000, 0xFFFFFFFF});
-        drawableGray.setShape(GradientDrawable.RECTANGLE);
-        drawableGray.setGradientType(GradientDrawable.LINEAR_GRADIENT);
-        imageViewGray.setImageDrawable(drawableGray);
 
         final GradientDrawable drawableLeft = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                 new int[]{0xFF000000, 0xFF00FF00, 0xFFFFFFFF});
@@ -102,18 +92,11 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
 
         imageViewRight.setOnTouchListener((v, event) -> {
             touchView(v, event);
-            final GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                    new int[]{0xFF000000, currentPixelColor, 0xFFFFFFFF});
-            d.setShape(GradientDrawable.RECTANGLE);
-            d.setGradientType(GradientDrawable.LINEAR_GRADIENT);
-            imageViewLeft.setImageDrawable(d);
+            updateLeftGradient();
             return true;
         });
 
         imageViewLeft.setOnTouchListener(this);
-        if (textViewLeftWhite != null) textViewLeftWhite.setOnTouchListener(this);
-        if (textViewLeftBlack != null) textViewLeftBlack.setOnTouchListener(this);
-        imageViewGray.setOnTouchListener(this);
 
         brushImageView = findViewById(R.id.imageView_brush);
         brushImageView.loadAsset("brush7.svg");
@@ -133,7 +116,7 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
         brushVisible = visible;
         int v = visible ? View.VISIBLE : View.GONE;
         brushImageView.setVisibility(v);
-        llLeft.setVisibility(v);
+        imageViewLeft.setVisibility(v);
         imageViewRight.setVisibility(v);
         if (mainMenu != null) {
             mainMenu.findItem(R.id.action_toggle_brush)
@@ -192,6 +175,89 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
                 .show();
     }
 
+    // ── Gray colors dialog ───────────────────────────────────────────────────
+
+    private void showGrayColorsDialog() {
+        final float density = getResources().getDisplayMetrics().density;
+        final int pad = (int) (16 * density);
+
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(pad, pad, pad, 0);
+
+        TextView label = new TextView(this);
+        label.setText(R.string.select_gray);
+        layout.addView(label);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setPadding(0, pad / 2, 0, pad / 2);
+        buttons.addView(makeSwatch(R.string.b, Color.BLACK, Color.WHITE, 0, pad / 4));
+        buttons.addView(makeSwatch(R.string.w, Color.WHITE, Color.BLACK, pad / 4, 0));
+        layout.addView(buttons);
+
+        // Black at the bottom, white at the top, as on the old main-screen strip.
+        ImageView grayGradient = new ImageView(this);
+        grayGradient.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (int) (120 * density)));
+        grayGradient.setImageDrawable(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{Color.BLACK, Color.WHITE}));
+        grayGradient.setScaleType(ImageView.ScaleType.FIT_XY);
+        grayGradient.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE)
+                    && v.getHeight() > 0) {
+                float fromTop = Math.max(0f, Math.min(1f, event.getY() / v.getHeight()));
+                int level = Math.round(255 * (1f - fromTop));
+                pickColor(Color.rgb(level, level, level));
+                updateLeftGradient();
+            } else if (action == MotionEvent.ACTION_UP) {
+                v.performClick();
+            }
+            return true;
+        });
+        layout.addView(grayGradient);
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.gray_colors)
+                .setView(layout)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private TextView makeSwatch(int textRes, int background, int textColor, int marginStart, int marginEnd) {
+        TextView swatch = new TextView(this);
+        swatch.setText(textRes);
+        swatch.setBackgroundColor(background);
+        swatch.setTextColor(textColor);
+        swatch.setGravity(Gravity.CENTER);
+        int p = (int) (12 * getResources().getDisplayMetrics().density);
+        swatch.setPadding(p, p, p, p);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMarginStart(marginStart);
+        lp.setMarginEnd(marginEnd);
+        swatch.setLayoutParams(lp);
+        swatch.setOnClickListener(v -> {
+            pickColor(background);
+            updateLeftGradient();
+        });
+        return swatch;
+    }
+
+    // ── Color selection helpers ──────────────────────────────────────────────
+
+    private void pickColor(int color) {
+        currentPixelColor = color;
+        brushImageView.pushColor(color);
+    }
+
+    /** Rebuilds the left shade strip as black → current color → white. */
+    private void updateLeftGradient() {
+        imageViewLeft.setImageDrawable(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{Color.BLACK, currentPixelColor, Color.WHITE}));
+    }
+
     // ────────────────────────────────────────────────────────────────────────
 
     @Override
@@ -217,15 +283,7 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
 
         if ((y >= -fieldWidth) && (y < (yImg + fieldWidth)) && (x >= -fieldWidth) && (x < (xImg + fieldWidth))) {
             if (y >= 0 && y < yImg && x >= 0 && x < xImg) {
-                if (v instanceof ImageView) {
-                    currentPixelColor = samplePixelFromView(v, x, y);
-                } else if (v instanceof TextView) {
-                    if (((TextView) v).getText().toString().equals("B"))
-                        currentPixelColor = Color.BLACK;
-                    if (((TextView) v).getText().toString().equals("W"))
-                        currentPixelColor = Color.WHITE;
-                }
-                brushImageView.pushColor(currentPixelColor);
+                pickColor(samplePixelFromView(v, x, y));
             }
         }
     }
@@ -299,6 +357,9 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
                     centerImageView.loadAsset(COLORING_FILES[which]);
                 })
                 .show();
+            return true;
+        } else if (itemId == R.id.action_gray_colors) {
+            showGrayColorsDialog();
             return true;
         } else if (itemId == R.id.action_about) {
             AboutWindow();
