@@ -59,6 +59,9 @@ captures/
 .idea/dynamic.xml
 .idea/uiDesigner.xml
 
+# Visual Studio
+.vs/
+
 # Gradle:
 .idea/gradle.xml
 .idea/libraries
