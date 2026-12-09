@@ -28,9 +28,6 @@ import java.io.FileOutputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import ml.fomi.apps.coloringbook.db.DataBaseHelper;
-import ml.fomi.apps.coloringbook.db.SectorsDAO;
-
 /**
  * Created by buz on 17.06.16.
  * Central image
@@ -44,56 +41,62 @@ public class PhilImageView extends VectorImageView implements PhotoView
     private static final float MID_SCALE = 6f;
     private static final float MIN_SCALE = 1f;
 
-    private PhotoViewAttacher photoViewAttacher;
-    private PhilImageView philImageView;
+    private final PhotoViewAttacher photoViewAttacher;
 
-    private Context mContext;
+    private final Context mContext;
 
-    private int curSector = -1;
-    private Paint paint;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int curColor = 0;
 
-    private int prevColor = -1;
+    // One step of undo: the sector last colored and the color it had.
+    private int undoSector = NO_SECTOR;
+    private int undoColor;
 
-    private Matrix curMatrix;
+    private final Matrix curMatrix = new Matrix();
     private final Matrix curMatrixInverse = new Matrix();
     private ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
 
     public PhilImageView(Context context) {
         super(context);
         this.mContext = context;
-        initThis();
+        photoViewAttacher = attach();
     }
 
     public PhilImageView(Context context, AttributeSet attrs) {
         super(context, attrs);
         this.mContext = context;
-        initThis();
+        photoViewAttacher = attach();
     }
 
     public PhilImageView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         this.mContext = context;
-        initThis();
+        photoViewAttacher = attach();
+    }
+
+    /** Zoom, pan and taps. One attacher for the view's lifetime: it registers listeners on the view. */
+    private PhotoViewAttacher attach() {
+        paint.setStrokeWidth(1);
+        paint.setStyle(Paint.Style.STROKE);
+
+        // The attacher shows zoom and pan through the image matrix, which
+        // ImageView only applies in MATRIX mode. In any other mode the picture
+        // stays put while taps are mapped through the attacher's matrix.
+        setScaleType(ScaleType.MATRIX);
+        PhotoViewAttacher attacher = new PhotoViewAttacher(this);
+        attacher.setMaximumScale(MAX_SCALE);
+        attacher.setMediumScale(MID_SCALE);
+        attacher.setMinimumScale(MIN_SCALE);
+        attacher.setOnPhotoTapListener(this);
+        attacher.setOnMatrixChangeListener(this);
+        return attacher;
     }
 
     @Override
     public void cleanup() {
-        if (photoViewAttacher != null) {
-            photoViewAttacher.cleanup();
-        }
+        photoViewAttacher.cleanup();
         ioExecutor.shutdown();
         super.cleanup();
-    }
-
-    private static DataBaseHelper.SECTORS sectorsForFile(String filename) {
-        switch (filename) {
-            case "alien.svg":                        return DataBaseHelper.SECTORS.SECTORS_ALIEN;
-            case "ul.svg":                           return DataBaseHelper.SECTORS.SECTORS_UL;
-            case "roller-skates-svgrepo-com.svg":    return DataBaseHelper.SECTORS.SECTORS_SKATES;
-            case "skate-panda.svg":                  return DataBaseHelper.SECTORS.SECTORS_PANDA;
-            default:                                 return DataBaseHelper.SECTORS.SECTORS_PHIL;
-        }
     }
 
     @Override
@@ -101,38 +104,28 @@ public class PhilImageView extends VectorImageView implements PhotoView
         if (ioExecutor.isShutdown()) {
             ioExecutor = Executors.newSingleThreadExecutor();
         }
-
-        // setSectorsDAO must be called BEFORE super.loadAsset() because the SVG parsing
-        // triggered by super.loadAsset() calls onSvgStart() which needs sectorsDAO.
-        setSectorsDAO(new SectorsDAO(mContext, sectorsForFile(string)));
-
+        undoSector = NO_SECTOR;  // sector numbers belong to the old picture
         super.loadAsset(string);
+    }
 
-        curMatrix = new Matrix();
-        photoViewAttacher = new PhotoViewAttacher(philImageView);
-        photoViewAttacher.getDisplayMatrix(curMatrix);
-        curMatrix.invert(curMatrixInverse);
-        photoViewAttacher.setMaximumScale(MAX_SCALE);
-        photoViewAttacher.setMediumScale(MID_SCALE);
-        photoViewAttacher.setMinimumScale(MIN_SCALE);
-        photoViewAttacher.setOnPhotoTapListener(philImageView);
-        photoViewAttacher.setOnMatrixChangeListener(philImageView);
-
-        paint = new Paint();
-        paint.setStrokeWidth(1);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setAntiAlias(true);
+    // A reset of the whole picture is not undoable: drop the single-step undo so it
+    // can't put one old color back over the reset.
+    @Override
+    public void clearAll() {
+        undoSector = NO_SECTOR;
+        super.clearAll();
     }
 
     @Override
-    public void initThis() {
-        philImageView = this;
+    public void colorAllWhite() {
+        undoSector = NO_SECTOR;
+        super.colorAllWhite();
     }
 
     public void undoColor() {
-        if (curSector >= 0 && prevColor != -1) {
-            setSectorColor(curSector, prevColor);
-            prevColor = -1;
+        if (isReady() && undoSector != NO_SECTOR) {
+            setSectorColor(undoSector, undoColor);
+            undoSector = NO_SECTOR;
             updatePicture();
         }
     }
@@ -141,7 +134,6 @@ public class PhilImageView extends VectorImageView implements PhotoView
 
     /** Returns the current zoom scale (≥ 1.0). */
     public float getZoom() {
-        if (photoViewAttacher == null) return MIN_SCALE;
         return photoViewAttacher.getScale();
     }
 
@@ -159,7 +151,6 @@ public class PhilImageView extends VectorImageView implements PhotoView
      * @param animate whether to animate the transition
      */
     public void setZoom(float scale, boolean animate) {
-        if (photoViewAttacher == null) return;
         float clamped = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
 
         // Centre the zoom on the middle of the currently displayed image rect.
@@ -228,8 +219,8 @@ public class PhilImageView extends VectorImageView implements PhotoView
         paint.setColor(curColor);
         canvas.drawRect(
                 0, 0,
-                philImageView.getMeasuredWidth() - 1,
-                philImageView.getMeasuredHeight() - 1,
+                getMeasuredWidth() - 1,
+                getMeasuredHeight() - 1,
                 paint
         );
     }
@@ -244,6 +235,7 @@ public class PhilImageView extends VectorImageView implements PhotoView
     public void onMatrixChanged(RectF rect) {
         // Keep curMatrix and its inverse in sync so hit-testing is always correct,
         // regardless of zoom level or whether the color picker is visible.
+        if (photoViewAttacher == null) return;  // not attached yet
         photoViewAttacher.getDisplayMatrix(curMatrix);
         curMatrix.invert(curMatrixInverse);
     }
@@ -258,6 +250,7 @@ public class PhilImageView extends VectorImageView implements PhotoView
         // x and y are fractions (0.0–1.0) of the displayed image rect within the view.
         // Map them to raw view-pixel coordinates using the display rect, then apply the
         // inverse display matrix to get SVG-space pixel coordinates for hit-testing.
+        if (!isReady()) return;  // the picture, or the next one, is still loading
         RectF displayRect = photoViewAttacher.getDisplayRect();
         if (displayRect == null) {
             Log.d(TAG, "onPhotoTap: null displayRect");
@@ -277,8 +270,8 @@ public class PhilImageView extends VectorImageView implements PhotoView
         int sect = getSector(svgX, svgY);
         if (sect >= 0) {
             Log.d(TAG, "onPhotoTap: Sector: " + sect + " svgPt=(" + svgX + "," + svgY + ")");
-            prevColor = getColorFromSector(sect);
-            curSector = sect;
+            undoColor = getColorFromSector(sect);
+            undoSector = sect;
             setSectorColor(sect, getOnImageCommandsListener().getCurrentColor());
             this.updatePicture();
         } else {

@@ -62,7 +62,7 @@
             android:adjustViewBounds="true"
             android:background="@color/colorBackground"
             android:padding="@dimen/padPhilImage"
-            android:scaleType="centerInside"
+            android:scaleType="matrix"
             android:src="@drawable/sandglass"
             tools:ignore="ContentDescription" />
 

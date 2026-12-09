@@ -36,26 +36,6 @@ public class DataBaseHelper extends SQLiteOpenHelper {
         }
     }
 
-    public enum SECTORS {
-        SECTORS_BRUSH(0),
-        SECTORS_PHIL(1),
-        SECTORS_ALIEN(2),
-        SECTORS_UL(3),
-        SECTORS_SKATES(4),
-        SECTORS_PANDA(5);
-
-        private final int i;
-
-        SECTORS(int i) {
-            this.i = i;
-        }
-
-        @Override
-        public String toString() {
-            return "" + i;
-        }
-    }
-
     public static final String CREATE_SECTORS_TABLE = "CREATE TABLE "
             + TABLES.SECTORS_TABLE + "(" + ID_ROW + " INTEGER PRIMARY KEY AUTOINCREMENT, "
             + KEY_MAP + " INTEGER, "

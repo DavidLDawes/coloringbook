@@ -815,6 +815,10 @@ public class PhotoViewAttacher implements View.OnTouchListener,
         }
     }
 
+    /** Detaches from the image view: removes the listeners the constructor added. */
     public void cleanup() {
+        cancelFling();
+        mImageView.setOnTouchListener(null);
+        mImageView.removeOnLayoutChangeListener(this);
     }
 }
