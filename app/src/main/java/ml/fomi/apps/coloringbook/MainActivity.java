@@ -99,13 +99,12 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
         imageViewLeft.setOnTouchListener(this);
 
         brushImageView = findViewById(R.id.imageView_brush);
-        brushImageView.loadAsset("brush7.svg");
-
         centerImageView = findViewById(R.id.imageView_center);
-        centerImageView.loadAsset("Gerald_G_Beach_Trip_2.svg");
-
         centerImageView.setOnImageCommandsListener(brushImageView);
         centerImageView.setOnImageCallbackListener(centerImageView);
+
+        brushImageView.loadAsset("brush7.svg");
+        centerImageView.loadAsset("Gerald_G_Beach_Trip_2.svg");
 
         centerImageView.post(this::helpOnStartWindow);
     }
@@ -352,10 +351,8 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
         } else if (itemId == R.id.action_select_image) {
             new AlertDialog.Builder(this)
                 .setTitle(R.string.select_image)
-                .setItems(COLORING_FILE_NAMES, (dialog, which) -> {
-                    centerImageView.cleanup();
-                    centerImageView.loadAsset(COLORING_FILES[which]);
-                })
+                .setItems(COLORING_FILE_NAMES, (dialog, which) ->
+                        centerImageView.loadAsset(COLORING_FILES[which]))
                 .show();
             return true;
         } else if (itemId == R.id.action_gray_colors) {
