@@ -108,6 +108,20 @@ public class PhilImageView extends VectorImageView implements PhotoView
         super.loadAsset(string);
     }
 
+    // A reset of the whole picture is not undoable: drop the single-step undo so it
+    // can't put one old color back over the reset.
+    @Override
+    public void clearAll() {
+        undoSector = NO_SECTOR;
+        super.clearAll();
+    }
+
+    @Override
+    public void colorAllWhite() {
+        undoSector = NO_SECTOR;
+        super.colorAllWhite();
+    }
+
     public void undoColor() {
         if (isReady() && undoSector != NO_SECTOR) {
             setSectorColor(undoSector, undoColor);
