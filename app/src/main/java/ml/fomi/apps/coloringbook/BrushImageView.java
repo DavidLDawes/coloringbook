@@ -46,15 +46,17 @@ public class BrushImageView extends VectorImageView implements View.OnTouchListe
 
     @Override
     public void loadAsset(String string) {
-        super.loadAsset(string);
+        // setSectorsDAO must be called BEFORE super.loadAsset() because the SVG parsing
+        // triggered by super.loadAsset() calls onSvgStart() which needs sectorsDAO.
         setSectorsDAO(new SectorsDAO(mContext, DataBaseHelper.SECTORS.SECTORS_BRUSH));
+        super.loadAsset(string);
     }
 
     private void setFirstColorSector(int firstColorSector) {
         setSectorColor(0, firstColorSector);
     }
 
-    private int getFirsSectorColor() {
+    private int getFirstSectorColor() {
         return getColorFromSector(0);
     }
 
@@ -65,7 +67,7 @@ public class BrushImageView extends VectorImageView implements View.OnTouchListe
         int color = getColorFromSector(sector);
 
         if (sector != 0 && sector != 0xFFFFFFFF && sector != prevSector) {
-            int c = getFirsSectorColor();
+            int c = getFirstSectorColor();
             prevSector = sector;
             setFirstColorSector(color);
             for (int i = sector; i >= 1; i--) {
@@ -85,7 +87,7 @@ public class BrushImageView extends VectorImageView implements View.OnTouchListe
     @Override
     public int getCurrentColor() {
         onPush = true;
-        return getFirsSectorColor();
+        return getFirstSectorColor();
     }
 
     void pushColor(int c) {

@@ -38,7 +38,11 @@ public class DataBaseHelper extends SQLiteOpenHelper {
 
     public enum SECTORS {
         SECTORS_BRUSH(0),
-        SECTORS_PHIL(1);
+        SECTORS_PHIL(1),
+        SECTORS_ALIEN(2),
+        SECTORS_UL(3),
+        SECTORS_SKATES(4),
+        SECTORS_PANDA(5);
 
         private final int i;
 
@@ -62,7 +66,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
 
     public static synchronized DataBaseHelper getHelper(Context context) {
         if (instance == null)
-            instance = new DataBaseHelper(context);
+            instance = new DataBaseHelper(context.getApplicationContext());
         return instance;
     }
 
@@ -86,6 +90,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase sqLiteDatabase, int i, int i1) {
-
+        sqLiteDatabase.execSQL("DROP TABLE IF EXISTS " + TABLES.SECTORS_TABLE);
+        onCreate(sqLiteDatabase);
     }
 }

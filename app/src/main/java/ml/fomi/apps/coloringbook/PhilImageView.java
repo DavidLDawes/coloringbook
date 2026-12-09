@@ -6,8 +6,13 @@ import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+
+import androidx.core.content.FileProvider;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.MotionEvent;
@@ -20,6 +25,8 @@ import com.github.DavidLDawes.photoview.PhotoView;
 import com.github.DavidLDawes.photoview.PhotoViewAttacher;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import ml.fomi.apps.coloringbook.db.DataBaseHelper;
 import ml.fomi.apps.coloringbook.db.SectorsDAO;
@@ -33,6 +40,10 @@ public class PhilImageView extends VectorImageView implements PhotoView
         .OnTouchListener, VectorImageView.OnImageCallbackListener, OnMatrixChangedListener, OnPhotoTapListener {
 
     private static final String TAG = "PhilImageView";
+    private static final float MAX_SCALE = 18f;
+    private static final float MID_SCALE = 6f;
+    private static final float MIN_SCALE = 1f;
+
     private PhotoViewAttacher photoViewAttacher;
     private PhilImageView philImageView;
 
@@ -45,6 +56,8 @@ public class PhilImageView extends VectorImageView implements PhotoView
     private int prevColor = -1;
 
     private Matrix curMatrix;
+    private final Matrix curMatrixInverse = new Matrix();
+    private ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
 
     public PhilImageView(Context context) {
         super(context);
@@ -64,25 +77,44 @@ public class PhilImageView extends VectorImageView implements PhotoView
         initThis();
     }
 
-    void cleanup() {
-        photoViewAttacher.cleanup();
+    @Override
+    public void cleanup() {
+        if (photoViewAttacher != null) {
+            photoViewAttacher.cleanup();
+        }
+        ioExecutor.shutdown();
+        super.cleanup();
     }
 
-    public PhotoViewAttacher getPhotoViewAttacher() {
-        return photoViewAttacher;
+    private static DataBaseHelper.SECTORS sectorsForFile(String filename) {
+        switch (filename) {
+            case "alien.svg":                        return DataBaseHelper.SECTORS.SECTORS_ALIEN;
+            case "ul.svg":                           return DataBaseHelper.SECTORS.SECTORS_UL;
+            case "roller-skates-svgrepo-com.svg":    return DataBaseHelper.SECTORS.SECTORS_SKATES;
+            case "skate-panda.svg":                  return DataBaseHelper.SECTORS.SECTORS_PANDA;
+            default:                                 return DataBaseHelper.SECTORS.SECTORS_PHIL;
+        }
     }
 
     @Override
     public void loadAsset(String string) {
-        super.loadAsset(string);
+        if (ioExecutor.isShutdown()) {
+            ioExecutor = Executors.newSingleThreadExecutor();
+        }
 
-        setSectorsDAO(new SectorsDAO(mContext, DataBaseHelper.SECTORS.SECTORS_PHIL));
+        // setSectorsDAO must be called BEFORE super.loadAsset() because the SVG parsing
+        // triggered by super.loadAsset() calls onSvgStart() which needs sectorsDAO.
+        setSectorsDAO(new SectorsDAO(mContext, sectorsForFile(string)));
+
+        super.loadAsset(string);
 
         curMatrix = new Matrix();
         photoViewAttacher = new PhotoViewAttacher(philImageView);
         photoViewAttacher.getDisplayMatrix(curMatrix);
-        photoViewAttacher.setMaximumScale(18);
-        photoViewAttacher.setMediumScale(6);
+        curMatrix.invert(curMatrixInverse);
+        photoViewAttacher.setMaximumScale(MAX_SCALE);
+        photoViewAttacher.setMediumScale(MID_SCALE);
+        photoViewAttacher.setMinimumScale(MIN_SCALE);
         photoViewAttacher.setOnPhotoTapListener(philImageView);
         photoViewAttacher.setOnMatrixChangeListener(philImageView);
 
@@ -98,33 +130,95 @@ public class PhilImageView extends VectorImageView implements PhotoView
     }
 
     public void undoColor() {
-        if (prevColor != -1 && prevColor != curSector) {
+        if (curSector >= 0 && prevColor != -1) {
             setSectorColor(curSector, prevColor);
+            prevColor = -1;
             updatePicture();
         }
     }
 
-    public Uri doShare() {
-        Uri uri = null;
-        try {
+    // ── Zoom helpers ────────────────────────────────────────────────────────────
 
-            File path = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
-            File bmpFile = File.createTempFile("BigPhil", ".png", path);
-            FileOutputStream out = new FileOutputStream(bmpFile);
+    /** Returns the current zoom scale (≥ 1.0). */
+    public float getZoom() {
+        if (photoViewAttacher == null) return MIN_SCALE;
+        return photoViewAttacher.getScale();
+    }
 
-            Bitmap bmp = getShareBitmap(philImageView.getDrawable());
+    /** Returns the maximum allowed zoom scale. */
+    public float getMaxZoom() {
+        return MAX_SCALE;
+    }
 
-            bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+    /**
+     * Applies a new zoom level centred on the middle of the currently visible image area.
+     * The display matrix is updated immediately, so hit-testing via {@code onMatrixChanged}
+     * stays correct automatically.
+     *
+     * @param scale desired scale in the range [MIN_SCALE, MAX_SCALE]
+     * @param animate whether to animate the transition
+     */
+    public void setZoom(float scale, boolean animate) {
+        if (photoViewAttacher == null) return;
+        float clamped = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
 
-            out.close();
-            uri = Uri.fromFile(bmpFile);
-            Toast.makeText(mContext, String.format("Extracted into: %s", bmpFile.getAbsolutePath()), Toast.LENGTH_LONG).show();
-
-        } catch (Throwable t) {
-            t.printStackTrace();
-            Toast.makeText(mContext, "Error occured while extracting bitmap", Toast.LENGTH_SHORT).show();
+        // Centre the zoom on the middle of the currently displayed image rect.
+        RectF displayRect = photoViewAttacher.getDisplayRect();
+        if (displayRect != null) {
+            float focalX = displayRect.centerX();
+            float focalY = displayRect.centerY();
+            photoViewAttacher.setScale(clamped, focalX, focalY, animate);
+        } else {
+            photoViewAttacher.setScale(clamped, animate);
         }
-        return uri;
+    }
+
+    // ────────────────────────────────────────────────────────────────────────────
+
+    public interface ShareCallback {
+        void onSharePrepared(Uri uri);
+    }
+
+    public void doShare(final ShareCallback callback) {
+        Drawable drawable = getDrawable();
+        if (drawable == null) {
+            callback.onSharePrepared(null);
+            return;
+        }
+
+        // Creating the bitmap and drawing to it must happen on the UI thread
+        final Bitmap bmp = getShareBitmap(drawable);
+
+        ioExecutor.execute(() -> {
+            Uri uri = null;
+            try {
+                File path = mContext.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                File bmpFile = File.createTempFile("BigPhil", ".png", path);
+
+                try (FileOutputStream out = new FileOutputStream(bmpFile)) {
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+                }
+
+                uri = FileProvider.getUriForFile(mContext,
+                        "ml.fomi.apps.coloringbook.fileprovider", bmpFile);
+
+                final String absolutePath = bmpFile.getAbsolutePath();
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    Toast.makeText(mContext, String.format("Extracted into: %s", absolutePath), Toast.LENGTH_LONG).show();
+                });
+
+            } catch (Exception t) {
+                Log.e(TAG, "Error sharing", t);
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    Toast.makeText(mContext, "Error occured while extracting bitmap", Toast.LENGTH_SHORT).show();
+                });
+            } finally {
+                bmp.recycle();
+            }
+
+            final Uri finalUri = uri;
+            new Handler(Looper.getMainLooper()).post(() -> callback.onSharePrepared(finalUri));
+        });
     }
 
     @Override
@@ -148,7 +242,10 @@ public class PhilImageView extends VectorImageView implements PhotoView
 
     @Override
     public void onMatrixChanged(RectF rect) {
+        // Keep curMatrix and its inverse in sync so hit-testing is always correct,
+        // regardless of zoom level or whether the color picker is visible.
         photoViewAttacher.getDisplayMatrix(curMatrix);
+        curMatrix.invert(curMatrixInverse);
     }
 
     @Override
@@ -158,15 +255,34 @@ public class PhilImageView extends VectorImageView implements PhotoView
 
     @Override
     public void onPhotoTap(android.widget.ImageView view, float x, float y) {
-        // Handle photo tap - can be used to trigger coloring at the tapped location
-        // x and y are percentages (0.0 to 1.0) of the drawable dimensions
-        int sect = getSector(x, y);
-        if (sect >= 0) {  // Valid sector
-            Log.d(TAG, "onPhotoTap: Sector: " + sect);
+        // x and y are fractions (0.0–1.0) of the displayed image rect within the view.
+        // Map them to raw view-pixel coordinates using the display rect, then apply the
+        // inverse display matrix to get SVG-space pixel coordinates for hit-testing.
+        RectF displayRect = photoViewAttacher.getDisplayRect();
+        if (displayRect == null) {
+            Log.d(TAG, "onPhotoTap: null displayRect");
+            return;
+        }
+
+        // Convert fraction → view pixel
+        float viewX = displayRect.left + x * displayRect.width();
+        float viewY = displayRect.top  + y * displayRect.height();
+
+        // Map view pixel → SVG pixel via the inverse of the current display matrix
+        float[] pt = {viewX, viewY};
+        curMatrixInverse.mapPoints(pt);
+        float svgX = pt[0];
+        float svgY = pt[1];
+
+        int sect = getSector(svgX, svgY);
+        if (sect >= 0) {
+            Log.d(TAG, "onPhotoTap: Sector: " + sect + " svgPt=(" + svgX + "," + svgY + ")");
+            prevColor = getColorFromSector(sect);
+            curSector = sect;
             setSectorColor(sect, getOnImageCommandsListener().getCurrentColor());
             this.updatePicture();
         } else {
-            Log.d(TAG, "onPhotoTap: Invalid sector at (" + x + ", " + y + ")");
+            Log.d(TAG, "onPhotoTap: Invalid sector at svgPt=(" + svgX + "," + svgY + ")");
         }
     }
 }

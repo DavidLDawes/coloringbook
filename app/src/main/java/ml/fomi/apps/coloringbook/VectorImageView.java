@@ -10,7 +10,8 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.PictureDrawable;
-import android.os.AsyncTask;
+import android.os.Handler;
+import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.AppCompatImageView;
@@ -20,10 +21,13 @@ import android.widget.ImageView;
 
 import com.pixplicity.sharp.OnSvgElementListener;
 import com.pixplicity.sharp.Sharp;
-import com.pixplicity.sharp.SharpDrawable;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.Random;
 
 import ml.fomi.apps.coloringbook.db.SectorsDAO;
@@ -39,7 +43,7 @@ public abstract class VectorImageView extends AppCompatImageView implements OnSv
 
     private PictureDrawable sharpDrawable;
 
-    private VectorImageView vectorImageView;
+    private final VectorImageView vectorImageView;
 
     private OnImageCommandsListener onImageCommandsListener;
     private OnImageCallbackListener onImageCallbackListener;
@@ -60,6 +64,7 @@ public abstract class VectorImageView extends AppCompatImageView implements OnSv
     private ArrayList<Float> brushSectors;
 
     private SectorsDAO sectorsDAO;
+    private ExecutorService dbExecutor;
 
     private boolean isEmptyDB = false;
 
@@ -91,18 +96,15 @@ public abstract class VectorImageView extends AppCompatImageView implements OnSv
         Sharp mSharp = Sharp.loadAsset(context.getAssets(), string);
         mSharp.setOnElementListener(vectorImageView);
 
-        mSharp.getDrawable(vectorImageView, new Sharp.DrawableCallback() {
-            @Override
-            public void onDrawableReady(SharpDrawable sd) {
-                sharpDrawable = sd;
-                vectorImageView.setImageDrawable(sharpDrawable);
+        mSharp.getDrawable(vectorImageView, sd -> {
+            sharpDrawable = sd;
+            vectorImageView.setImageDrawable(sharpDrawable);
 
-                if (onImageCallbackListener != null)
-                    onImageCallbackListener.imageCallback();
+            if (onImageCallbackListener != null)
+                onImageCallbackListener.imageCallback();
 
-                createMap();
-                updatePicture();
-            }
+            createMap();
+            updatePicture();
         });
 
     }
@@ -124,8 +126,19 @@ public abstract class VectorImageView extends AppCompatImageView implements OnSv
     @Override
     public void onSvgEnd(@NonNull Canvas canvas, @Nullable RectF bounds) {
         if (isEmptyDB) {
-            AddSectorsTask task = new AddSectorsTask((Activity) context);
-            task.execute((Void) null);
+            final WeakReference<Activity> activityRef = new WeakReference<>((Activity) context);
+            dbExecutor.execute(() -> {
+                long result = sectorsDAO.init();
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    Activity activity = activityRef.get();
+                    if (activity != null && !activity.isFinishing()) {
+                        if (result == -1)
+                            Log.e("MLogs", "Handsof: Error to save sectorsColors.");
+                        else
+                            Log.d("MLogs", "Handsof: Sectors saved.");
+                    }
+                });
+            });
             isEmptyDB = false;
         }
     }
@@ -151,19 +164,21 @@ public abstract class VectorImageView extends AppCompatImageView implements OnSv
                     brushSectors.add(elB / canB);
                 }
 
-                if (isEmptyDB) {
+                if (isEmptyDB || sectorId >= sectorsColors.size()) {
+                    // DB has no entry for this sector — generate a random color
                     Random random = new Random();
                     color = Color.argb(255, random.nextInt(256),
                             random.nextInt(256), random.nextInt(256));
                     sectorsColors.add(color);
+                    isEmptyDB = true;
+                    sectorId++;
                 } else {
                     color = sectorsColors.get(sectorId++);
                 }
             }
             paint.setColor(color);
         }
-        //return element;
-        return null;
+        return element;
     }
 
     @Override
@@ -171,16 +186,24 @@ public abstract class VectorImageView extends AppCompatImageView implements OnSv
             canvas, @Nullable Paint paint) {
     }
 
-    int getSector(float x, float y) {
-        int lX = Math.round(x * actW);
-        int lY = Math.round(y * actH);
-        int curSector;
-        if (lX >= 0 && lY < bitmapMap.getHeight() && lX < bitmapMap.getWidth() && lY >= 0) {
-            curSector = ((bitmapMap.getPixel(lX, lY) << 16) >>> 16) - 1;
+    /**
+     * Look up the sector at the given SVG-space pixel coordinates.
+     * The caller is responsible for converting view/screen coordinates into
+     * SVG-space pixels (e.g. via the inverse of the PhotoView display matrix).
+     *
+     * @param svgX X coordinate in SVG pixel space
+     * @param svgY Y coordinate in SVG pixel space
+     * @return sector index (≥ 0), or 0xFFFFFFFF if outside all sectors
+     */
+    int getSector(float svgX, float svgY) {
+        int lX = Math.round(svgX);
+        int lY = Math.round(svgY);
+        if (lX >= 0 && lY >= 0 && lX < bitmapMap.getWidth() && lY < bitmapMap.getHeight()) {
+            int pixel = bitmapMap.getPixel(lX, lY);
+            int curSector = ((pixel << 16) >>> 16) - 1;
             return curSector;
         }
-        curSector = 0xFFFFFFFF;
-        return curSector;
+        return 0xFFFFFFFF;
     }
 
     int getSector(final ImageView imageView, float x, float y) {
@@ -199,7 +222,7 @@ public abstract class VectorImageView extends AppCompatImageView implements OnSv
     void setSectorColor(int i, int c) {
         if (sectorsColors != null && c != sectorsColors.get(i)) {
             sectorsColors.set(i, c);
-            sectorsDAO.update(i, c);
+            dbExecutor.execute(() -> sectorsDAO.update(i, c));
         }
     }
 
@@ -233,59 +256,30 @@ public abstract class VectorImageView extends AppCompatImageView implements OnSv
     }
 
     private void createMap() {
-
         actW = sharpDrawable.getPicture().getWidth();
+        actH = sharpDrawable.getPicture().getHeight();
 
-        if (onImageCallbackListener != null) {
+        // Draw each sector path as a solid filled region with its index+1 as the color.
+        // Anti-aliasing is OFF so boundary pixels are unambiguously one sector or another.
+        // We draw directly onto a fresh bitmap — NOT via sharpDrawable.draw() — so only
+        // filled interiors are encoded, never strokes or SVG decoration.
+        Paint paint = new Paint();
+        paint.setAntiAlias(false);
+        paint.setStyle(Paint.Style.FILL);
 
-            actH = sharpDrawable.getPicture().getHeight();
+        bitmapMap = Bitmap.createBitmap(actW, actH, Bitmap.Config.ARGB_8888);
+        bitmapMap.eraseColor(Color.TRANSPARENT);
 
-            Paint paint = new Paint();
-            paint.setAntiAlias(false);
-
-            Canvas canvas = sharpDrawable.getPicture().beginRecording(actW, actH);
-
-            for (int i = 0; i < sectorsPaths.size(); i++) {
-                paint.setColor(i + 1);
-                paint.setAlpha(0xFF);
-                canvas.drawPath(sectorsPaths.get(i), paint);
-            }
-
-            sharpDrawable.getPicture().endRecording();
-
-            bitmapMap = Bitmap.createBitmap(actW, actH, Bitmap.Config.ARGB_8888);
-            bitmapMap.eraseColor(0x00000000);
-
-            Canvas bitmapCanvas = new Canvas(bitmapMap);
-            sharpDrawable.draw(bitmapCanvas);
+        Canvas bitmapCanvas = new Canvas(bitmapMap);
+        for (int i = 0; i < sectorsPaths.size(); i++) {
+            // Encode sector index as color: sector 0 → 0x00000001, sector 1 → 0x00000002, …
+            // Alpha must be 0xFF so the pixel is opaque and readable via getPixel().
+            paint.setColor((i + 1) | 0xFF000000);
+            bitmapCanvas.drawPath(sectorsPaths.get(i), paint);
         }
     }
 
     public abstract void initThis();
-
-    private class AddSectorsTask extends AsyncTask<Void, Void, Long> {
-
-        private final WeakReference<Activity> activityWeakRef;
-
-        public AddSectorsTask(Activity context) {
-            this.activityWeakRef = new WeakReference<>(context);
-        }
-
-        @Override
-        protected Long doInBackground(Void... voids) {
-            return sectorsDAO.init();
-        }
-
-        @Override
-        protected void onPostExecute(Long aLong) {
-            if (activityWeakRef.get() != null
-                    && !activityWeakRef.get().isFinishing()) {
-                if (aLong == -1)
-                    Log.e("MLogs", "Handsof: Error to save sectorsColors.");
-                else Log.d("MLogs", "Handsof: Sectors saved.");
-            }
-        }
-    }
 
     public Bitmap getShareBitmap(Drawable drawable) {
         int w = getResources().getDimensionPixelSize(ml.formi.apps.R.dimen.share_image_width_px);
@@ -306,25 +300,32 @@ public abstract class VectorImageView extends AppCompatImageView implements OnSv
 
     public void setSectorsDAO(SectorsDAO sectorsDAO) {
         this.sectorsDAO = sectorsDAO;
+        dbExecutor = Executors.newSingleThreadExecutor();
+    }
+
+    public void cleanup() {
+        if (dbExecutor != null) {
+            dbExecutor.shutdown();
+        }
     }
 
     public void clearAll() {
-        for (int i = 0; i < sectorsColors.size(); i++) {
-            sectorsColors.set(i, 0xFFFFFFFF);
-            sectorsDAO.update(i, 0xFFFFFFFF);
-        }
+        Collections.fill(sectorsColors, 0xFFFFFFFF);
+        dbExecutor.execute(() -> sectorsDAO.clearAllWhite());
         updatePicture();
     }
 
     public void colorAllWhite() {
         Random random = new Random();
-        for (int i = 0; i < sectorsColors.size(); i++)
+        for (int i = 0; i < sectorsColors.size(); i++) {
             if (sectorsColors.get(i) == Color.WHITE) {
                 int c = Color.argb(255, random.nextInt(256),
                         random.nextInt(256), random.nextInt(256));
                 sectorsColors.set(i, c);
-                sectorsDAO.update(i, c);
             }
+        }
+        final List<Integer> snapshot = new ArrayList<>(sectorsColors);
+        dbExecutor.execute(() -> sectorsDAO.updateBatch(snapshot));
         updatePicture();
     }
 

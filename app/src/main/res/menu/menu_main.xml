@@ -3,7 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:context="menutests.samps.apps.easysoft.ml.menutests.MainActivity">
 
-
     <item
         android:id="@+id/action_share"
         android:icon="@drawable/ic_share_black_24dp"
@@ -19,6 +18,18 @@
         app:showAsAction="always" />
 
     <item
+        android:id="@+id/action_toggle_brush"
+        android:orderInCategory="105"
+        android:title="@string/hide_brush"
+        app:showAsAction="collapseActionView" />
+
+    <item
+        android:id="@+id/action_set_zoom"
+        android:orderInCategory="107"
+        android:title="@string/set_zoom"
+        app:showAsAction="collapseActionView" />
+
+    <item
         android:id="@+id/action_clear_all"
         android:orderInCategory="110"
         android:title="@string/clear_all"
@@ -31,9 +42,9 @@
         app:showAsAction="collapseActionView" />
 
     <item
-        android:id="@+id/action_zoom"
+        android:id="@+id/action_select_image"
         android:orderInCategory="125"
-        android:title="@string/zoom"
+        android:title="@string/select_image"
         app:showAsAction="collapseActionView" />
 
     <item
