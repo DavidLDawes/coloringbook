@@ -46,7 +46,8 @@ QR code page then says the book wasn't found.
 ```sh
 npm test            # page helpers, under plain Node
 npm run typecheck
-npm run dev         # local server at http://localhost:5173 (or --port), with a local bucket
+npm run dev         # local server with a local bucket, at http://localhost:5173 (Vite's default;
+                    # add -- --port 8787 for another port)
 npm run deploy      # build and deploy the live Worker
 ```
 

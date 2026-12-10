@@ -40,6 +40,8 @@ are placeholders until the first author's artwork arrives.
   - `book/`: `Book`, `BookSource`, `Library`; `BookAboutDialog.java` shows a book's About page
 - **photoview/**: modified copy of Chris Banes' PhotoView (Apache 2.0, LICENSE in the folder)
 - **tools/png2coloring.py**: turns a PNG/JPG line drawing into a colorable SVG (README: "How To Import")
+- **server/**: the book server, a Cloudflare Worker at https://books.virtualsoundnw.cloud with a private R2 bucket.
+  A separate npm project with its own README; it isn't part of the Gradle build
 
 ### Assets
 - Pictures come in books: `app/src/main/assets/books/<code>/book.json` lists a book's pictures, credit line and
@@ -47,6 +49,16 @@ are placeholders until the first author's artwork arrives.
   debug builds also have `app/src/debug/assets/books/sample`.
 - Saved colors are keyed `<book code>/<file>`; a changed `sha256` in book.json resets that picture's colors.
 - Standard Android resources in `res/` directories
+
+## Book server (`server/`)
+
+Run these from `server/` (Node.js 22.23+): `npm install`, `npm test`, `npm run typecheck`, `npm run dev`,
+`npm run deploy`, and `node scripts/upload-book.mjs <book folder> [--local]` to upload a book.
+
+- Use Cloudflare's `cf` CLI (installed in `server/` by npm), not Wrangler: the project is configured by
+  `cloudflare.config.ts` and builds through the Cloudflare Vite plugin. Log in with `npx cf auth login`.
+- The hostname `books.virtualsoundnw.cloud` and the `/b/<code>` paths are permanent: printed QR codes use them.
+- `npm run deploy` changes the live site; deploy only when asked.
 
 ## Development Notes
 
