@@ -6,7 +6,6 @@ android {
 
     namespace = "ml.formi.apps"
     compileSdkVersion 36
-    buildToolsVersion '35.0.0'
     defaultConfig {
         applicationId 'ml.fomi.apps.coloringbook'
         minSdkVersion 26

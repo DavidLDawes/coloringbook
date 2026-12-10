@@ -1,7 +1,7 @@
 plugins {
-    // AGP 9.0.1 is required for compileSdkVersion 36
-    id 'com.android.application' version '9.0.1' apply false
-    id 'com.android.library' version '9.0.1' apply false
+    // Keep both plugins on the same AGP version.
+    id 'com.android.application' version '9.5.3' apply false
+    id 'com.android.library' version '9.5.3' apply false
 }
 
 tasks.register('clean', Delete) {

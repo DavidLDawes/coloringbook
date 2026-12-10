@@ -11,11 +11,11 @@ This is an Android coloring book application that allows users to color SVG vect
 - **PhotoView**: Custom fork from `https://github.com/chrisbanes/PhotoView` (in `photoview/` module)
 - **Sharp library**: For SVG rendering from `https://github.com/Pixplicity/sharp` (in `vectimage/` module)
 - **Android SDK**: Target/Compile SDK 36, Min SDK 26
-- **Java**: Requires Java 17 (project uses language version 17)
+- **Java**: Source and target are Java 17. Gradle runs its daemon on JDK 21 (`gradle/gradle-daemon-jvm.properties`) and downloads that JDK itself if it is missing; launching the wrapper needs JDK 17 or newer
 
 ## Build Commands
 
-**Important**: This project requires Java 17 to build. The current environment may have Java 11, which will cause build failures.
+**Important**: Launching Gradle needs JDK 17 or newer (Java 11 fails). Gradle provisions the JDK 21 daemon on its own. The repo has no `gradlew.bat`, so run the wrapper from Git Bash (`./gradlew`) or use Android Studio.
 
 - **Build**: `./gradlew build`
 - **Assemble**: `./gradlew assemble`
