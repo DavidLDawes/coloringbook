@@ -6,7 +6,7 @@ on:
     # For a fresh review after more pushes, comment "@claude review" (claude.yml).
     types: [opened]
     # Only review PRs that touch code or build files. SVG assets are excluded
-    # because they are large (some are hundreds of KB) and expensive to read.
+    # because they are large (ul.svg is ~320 KB) and expensive to read.
     paths:
       - "app/src/**"
       - "!app/src/main/assets/**"
