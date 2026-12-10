@@ -1,5 +1,5 @@
 plugins {
-    // AGP 9.x is required for compileSdkVersion 36
+    // Keep both plugins on the same AGP version.
     id 'com.android.application' version '9.5.3' apply false
     id 'com.android.library' version '9.5.3' apply false
 }
