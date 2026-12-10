@@ -4,7 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is an Android coloring book application that allows users to color SVG vector images. The app demonstrates SVG usage in Android and includes custom touch-based color selection and painting functionality.
+An Android coloring book app published by VirtualSoundNW. People color SVG pictures that come in books; each book
+has a credit line and an optional About page. The plan is one free app whose books, from local authors and artists,
+are opened by QR code and downloaded from https://books.virtualsoundnw.cloud. The built-in Classic book's pictures
+are placeholders until the first author's artwork arrives.
 
 ## Key Dependencies and Libraries
 
@@ -36,6 +39,7 @@ This is an Android coloring book application that allows users to color SVG vect
   - `Gradients.java`: color math for the strips (unit tested)
   - `book/`: `Book`, `BookSource`, `Library`; `BookAboutDialog.java` shows a book's About page
 - **photoview/**: modified copy of Chris Banes' PhotoView (Apache 2.0, LICENSE in the folder)
+- **tools/png2coloring.py**: turns a PNG/JPG line drawing into a colorable SVG (README: "How To Import")
 
 ### Assets
 - Pictures come in books: `app/src/main/assets/books/<code>/book.json` lists a book's pictures, credit line and
@@ -57,4 +61,7 @@ This is an Android coloring book application that allows users to color SVG vect
 
 - **Gradle Properties**: Custom JVM args for memory management, parallel builds enabled
 - **Repositories**: Dependencies resolve from Google and Maven Central only; PhotoView is a local module and Sharp comes from Maven Central, so JitPack is not used. Never commit tokens to `gradle.properties`: put any needed credentials in `~/.gradle/gradle.properties`
-- **GitHub Actions**: Has CI workflows for Android builds (`android.yml`, `gradle.yml`)
+- **GitHub Actions**: `android.yml` builds and tests PRs into `master`; `claude-code-review.yml` reviews a PR once
+  when it's opened (comment `@claude review` for another, via `claude.yml`). The review action runs only if its
+  workflow file is identical to `master`'s, so change it only in a PR of its own. `gradle.yml` targets a `main`
+  branch that doesn't exist, so it never runs
