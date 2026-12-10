@@ -11,7 +11,8 @@ import android.database.sqlite.SQLiteOpenHelper;
 public class DataBaseHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "regions-db";
-    private static final int DATABASE_VERSION = 1;
+    // 2: adds the pictures table.
+    private static final int DATABASE_VERSION = 2;
 
     //public static final String SECTORS_TABLE = "regions";
     //public static final String BRUSH_TABLE = "brush";
@@ -19,9 +20,12 @@ public class DataBaseHelper extends SQLiteOpenHelper {
     public static final String ID_ROW = "id";
     public static final String KEY_MAP = "map";
     public static final String COLOR_COLUMN = "color";
+    public static final String SHA256_COLUMN = "sha256";
 
     public enum TABLES {
-        SECTORS_TABLE("sectors");
+        SECTORS_TABLE("sectors"),
+        /** The file hash each picture's saved colors belong to. */
+        PICTURES_TABLE("pictures");
 
         private final String str;
 
@@ -40,6 +44,11 @@ public class DataBaseHelper extends SQLiteOpenHelper {
             + TABLES.SECTORS_TABLE + "(" + ID_ROW + " INTEGER PRIMARY KEY AUTOINCREMENT, "
             + KEY_MAP + " INTEGER, "
             + COLOR_COLUMN + " TEXT"
+            + ")";
+
+    public static final String CREATE_PICTURES_TABLE = "CREATE TABLE "
+            + TABLES.PICTURES_TABLE + "(" + KEY_MAP + " TEXT PRIMARY KEY, "
+            + SHA256_COLUMN + " TEXT NOT NULL"
             + ")";
 
     private static DataBaseHelper instance;
@@ -66,11 +75,12 @@ public class DataBaseHelper extends SQLiteOpenHelper {
     @Override
     public void onCreate(SQLiteDatabase sqLiteDatabase) {
         sqLiteDatabase.execSQL(CREATE_SECTORS_TABLE);
+        sqLiteDatabase.execSQL(CREATE_PICTURES_TABLE);
     }
 
     @Override
-    public void onUpgrade(SQLiteDatabase sqLiteDatabase, int i, int i1) {
-        sqLiteDatabase.execSQL("DROP TABLE IF EXISTS " + TABLES.SECTORS_TABLE);
-        onCreate(sqLiteDatabase);
+    public void onUpgrade(SQLiteDatabase sqLiteDatabase, int oldVersion, int newVersion) {
+        // Keep people's colors: add what's new, never drop the sectors table.
+        if (oldVersion < 2) sqLiteDatabase.execSQL(CREATE_PICTURES_TABLE);
     }
 }

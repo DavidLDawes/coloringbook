@@ -1,0 +1,37 @@
+{
+  "code": "sample",
+  "version": 1,
+  "title": "Sample Book (debug)",
+  "credit": "Pictures by Sample Author",
+  "cover": "tile.png",
+  "start": "white",
+  "about": {
+    "heading": "About the Author",
+    "name": "Sample Author",
+    "text": "This book is only in debug builds. It shows how a customer's book looks: the credit line, this About page, photos of the author's books, and a website link behind the grown-up check. Sample Author is not a real person.",
+    "photo": "author.png",
+    "book_covers": [
+      {
+        "file": "covers/first-book.jpg",
+        "title": "The First Sample Book"
+      },
+      {
+        "file": "covers/second-book.jpg",
+        "title": "Another Sample Book"
+      }
+    ],
+    "links": [
+      {
+        "label": "Website",
+        "url": "https://example.com/"
+      }
+    ]
+  },
+  "pictures": [
+    {
+      "file": "house.svg",
+      "title": "House and Garden",
+      "sha256": "d4294273eeae28ee221ee6089d1e97ea9b6852dbb75aca840487467a9216b7b0"
+    }
+  ]
+}

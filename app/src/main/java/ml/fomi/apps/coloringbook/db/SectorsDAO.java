@@ -4,13 +4,19 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.DatabaseUtils;
+import android.database.sqlite.SQLiteDatabase;
+
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Saved sector colors of one picture, one row per sector in sector order,
- * keyed by the picture's asset file name.
+ * keyed by "&lt;book code&gt;/&lt;file&gt;" (the brush picture by its asset name).
+ *
+ * When the picture's file hash is known, it is stored too, and a picture whose
+ * file has changed starts over: its old colors would land on the wrong areas.
  *
  * Call {@link #load()} first; every other method relies on the row ids it reads.
  * Only one thread may use an instance at a time (VectorImageView runs all of
@@ -19,22 +25,45 @@ import java.util.List;
 public class SectorsDAO extends dbsDAO {
 
     private static final String TABLE = DataBaseHelper.TABLES.SECTORS_TABLE.toString();
+    private static final String PICTURES = DataBaseHelper.TABLES.PICTURES_TABLE.toString();
+    private static final String CLASSIC_PREFIX = "classic/";
     private static final String WHERE_MAP = DataBaseHelper.KEY_MAP + " =?";
     private static final String WHERE_ID = DataBaseHelper.ID_ROW + " =?";
 
     private final String map;
+    @Nullable private final String sha256;
     private final List<Long> rowIds = new ArrayList<>();
 
-    public SectorsDAO(Context context, String assetName) {
+    /**
+     * @param key    the picture's key
+     * @param sha256 the picture file's hash, or null if unknown
+     */
+    public SectorsDAO(Context context, String key, @Nullable String sha256) {
         super(context);
-        this.map = assetName;
+        this.map = key;
+        this.sha256 = sha256;
     }
 
     /**
-     * Before rows were keyed by file name, each picture had a numbered slot,
-     * and any picture not listed here shared slot 1 with the beach picture.
+     * Keys this picture's rows may still be saved under, newest first. Built-in
+     * pictures were keyed by bare file name before books, and by a numbered slot
+     * before that.
      */
-    private static String legacyKey(String assetName) {
+    static List<String> legacyKeys(String key) {
+        List<String> keys = new ArrayList<>();
+        String file = key;
+        if (key.startsWith(CLASSIC_PREFIX)) {
+            file = key.substring(CLASSIC_PREFIX.length());
+            keys.add(file);
+        }
+        String slot = legacySlot(file);
+        if (slot != null) keys.add(slot);
+        return keys;
+    }
+
+    /** Before rows were keyed by file name, each picture had a numbered slot,
+     * and any picture not listed here shared slot 1 with the beach picture. */
+    private static String legacySlot(String assetName) {
         switch (assetName) {
             case "brush7.svg":                      return "0";
             case "Gerald_G_Beach_Trip_2.svg":       return "1";
@@ -46,15 +75,19 @@ public class SectorsDAO extends dbsDAO {
         }
     }
 
-    /** The saved colors, in sector order. Rows saved under a legacy key move to the file name. */
+    /**
+     * The saved colors, in sector order. Rows saved under an older key move to this
+     * one; rows saved for a different version of the file are dropped.
+     */
     public List<Integer> load() {
-        String legacy = legacyKey(map);
-        if (legacy != null
-                && DatabaseUtils.queryNumEntries(database, TABLE, WHERE_MAP, new String[]{map}) == 0) {
-            ContentValues values = new ContentValues();
-            values.put(DataBaseHelper.KEY_MAP, map);
-            database.update(TABLE, values, WHERE_MAP, new String[]{legacy});
+        if (DatabaseUtils.queryNumEntries(database, TABLE, WHERE_MAP, new String[]{map}) == 0) {
+            for (String old : legacyKeys(map)) {
+                ContentValues values = new ContentValues();
+                values.put(DataBaseHelper.KEY_MAP, map);
+                if (database.update(TABLE, values, WHERE_MAP, new String[]{old}) > 0) break;
+            }
         }
+        if (sha256 != null) checkFileHash();
 
         List<Integer> colors = new ArrayList<>();
         rowIds.clear();
@@ -67,6 +100,27 @@ public class SectorsDAO extends dbsDAO {
             }
         }
         return colors;
+    }
+
+    private void checkFileHash() {
+        String saved = null;
+        try (Cursor cursor = database.query(PICTURES, new String[]{DataBaseHelper.SHA256_COLUMN},
+                WHERE_MAP, new String[]{map}, null, null, null)) {
+            if (cursor.moveToFirst()) saved = cursor.getString(0);
+        }
+        if (sha256.equals(saved)) return;
+        database.beginTransaction();
+        try {
+            // No hash saved yet: the rows were saved before hashes were, so keep them.
+            if (saved != null) database.delete(TABLE, WHERE_MAP, new String[]{map});
+            ContentValues values = new ContentValues();
+            values.put(DataBaseHelper.KEY_MAP, map);
+            values.put(DataBaseHelper.SHA256_COLUMN, sha256);
+            database.insertWithOnConflict(PICTURES, null, values, SQLiteDatabase.CONFLICT_REPLACE);
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
+        }
     }
 
     /** Adds rows for the sectors past the saved ones; saved rows are left as they are. */

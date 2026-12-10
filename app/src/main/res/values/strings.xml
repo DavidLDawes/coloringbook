@@ -18,6 +18,14 @@
     <string name="zoom_label">Zoom: %1$.1f×</string>
     <string name="gray_colors">Gray colors</string>
     <string name="select_gray">Tap black, white, or a gray:</string>
+    <string name="select_book">Books</string>
+    <string name="about_this_book">About this book</string>
+    <string name="books_by_author">Books</string>
+    <string name="close">Close</string>
+    <string name="grown_ups_only">For grown-ups</string>
+    <string name="grown_up_question">This opens a web page. To continue, what is %1$d × %2$d?</string>
+    <string name="grown_up_wrong">That\'s not right.</string>
+    <string name="no_browser">No web browser is installed.</string>
     <string-array name="text_about">
         <item>Coloring book\n</item>
         <item>@string/app_name</item>

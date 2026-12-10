@@ -36,6 +36,8 @@ dependencies {
     implementation 'com.google.android.material:material:1.13.0'
     implementation 'androidx.annotation:annotation-jvm:1.9.1'
     testImplementation 'junit:junit:4.13.2'
+    // A real org.json for unit tests; android.jar's copy is only stubs.
+    testImplementation 'org.json:json:20260814'
     implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation project(':vectimage')
     implementation(platform('org.jetbrains.kotlin:kotlin-bom:2.2.0'))

@@ -1,0 +1,3 @@
+# Book files are hashed (book.json "sha256"), so their bytes must be the same on every
+# checkout: no line-ending conversion.
+app/src/*/assets/books/** -text

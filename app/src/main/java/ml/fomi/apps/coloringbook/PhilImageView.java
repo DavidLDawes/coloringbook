@@ -12,6 +12,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.annotation.Nullable;
 import androidx.core.content.FileProvider;
 import android.util.AttributeSet;
 import android.util.Log;
@@ -23,6 +24,7 @@ import com.github.DavidLDawes.photoview.OnMatrixChangedListener;
 import com.github.DavidLDawes.photoview.OnPhotoTapListener;
 import com.github.DavidLDawes.photoview.PhotoView;
 import com.github.DavidLDawes.photoview.PhotoViewAttacher;
+import com.pixplicity.sharp.Sharp;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.concurrent.ExecutorService;
@@ -100,12 +102,12 @@ public class PhilImageView extends VectorImageView implements PhotoView
     }
 
     @Override
-    public void loadAsset(String string) {
+    protected void load(Sharp sharp, String key, @Nullable String sha256, boolean startWhite) {
         if (ioExecutor.isShutdown()) {
             ioExecutor = Executors.newSingleThreadExecutor();
         }
         undoSector = NO_SECTOR;  // sector numbers belong to the old picture
-        super.loadAsset(string);
+        super.load(sharp, key, sha256, startWhite);
     }
 
     // A reset of the whole picture is not undoable: drop the single-step undo so it
@@ -191,7 +193,7 @@ public class PhilImageView extends VectorImageView implements PhotoView
                 }
 
                 uri = FileProvider.getUriForFile(mContext,
-                        "ml.fomi.apps.coloringbook.fileprovider", bmpFile);
+                        mContext.getPackageName() + ".fileprovider", bmpFile);
 
                 final String absolutePath = bmpFile.getAbsolutePath();
                 new Handler(Looper.getMainLooper()).post(() -> {

@@ -1,0 +1,39 @@
+{
+  "code": "classic",
+  "version": 1,
+  "title": "Classic Pictures",
+  "credit": "Pictures from Openclipart, SVG Repo and the original Coloring Book app",
+  "start": "random",
+  "pictures": [
+    {
+      "file": "Gerald_G_Beach_Trip_2.svg",
+      "title": "Beach Trip",
+      "credit": "Picture by Gerald_G (Openclipart, public domain)",
+      "sha256": "b96e5094000ca796f275aecd2a44c6dd0b13673aaae1004aae065fca5bf11912"
+    },
+    {
+      "file": "alien.svg",
+      "title": "Alien",
+      "credit": "Picture by laurent (Openclipart, public domain)",
+      "sha256": "600af864a2b0e4cc87436e45e115ebe0d343602e22616167af630fc49a8c152d"
+    },
+    {
+      "file": "ul.svg",
+      "title": "UL",
+      "credit": "From the original Coloring Book app",
+      "sha256": "86afcbb43e1360dbe1875085483d2a17fb1a21b7273c0eaab11d4e51c71d970a"
+    },
+    {
+      "file": "roller-skates-svgrepo-com.svg",
+      "title": "Skates",
+      "credit": "Picture from SVG Repo",
+      "sha256": "0cf6eb8a266ff0376b77f812ff60571208b7ad82634fc817d20df7582ba1dec8"
+    },
+    {
+      "file": "skate-panda.svg",
+      "title": "Skate Panda",
+      "credit": "Picture by pianobrad (Openclipart, public domain)",
+      "sha256": "3d7e9c0fbb4d0d9023aa3a64c5721356e6ffdc4dd23b244d680aef104b6878a2"
+    }
+  ]
+}
