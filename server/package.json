@@ -1,0 +1,22 @@
+{
+  "name": "coloringbook-server",
+  "private": true,
+  "type": "module",
+  "description": "Serves coloring books and their QR landing pages at books.virtualsoundnw.cloud",
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc",
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.1",
+    "cf": "1.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  },
+  "allowScripts": {
+    "workerd@1.20261207.1": true
+  }
+}
