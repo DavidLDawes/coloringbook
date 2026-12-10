@@ -22,25 +22,27 @@ import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.OnTouchListener;
+import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.ArrayAdapter;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.List;
 import java.util.Objects;
+
+import ml.fomi.apps.coloringbook.book.Book;
+import ml.fomi.apps.coloringbook.book.Library;
 
 import ml.formi.apps.R;
 
 public class MainActivity extends AppCompatActivity implements OnTouchListener {
 
-    private static final String[] COLORING_FILES = {
-        "Gerald_G_Beach_Trip_2.svg", "alien.svg", "ul.svg", "roller-skates-svgrepo-com.svg",
-        "skate-panda.svg"
-    };
-    private static final String[] COLORING_FILE_NAMES = {
-        "Beach Trip", "Alien", "UL", "Skates", "Skate Panda"
-    };
+    // Which picture was open last, so the app reopens it.
+    private static final String PREF_BOOK = "book";
+    private static final String PREF_PICTURE = "picture";
 
     // SeekBar range: 0–170 maps to zoom 1.0×–18.0× in 0.1× steps
     private static final float ZOOM_MIN   = 1.0f;
@@ -59,6 +61,9 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
 
     private Menu mainMenu;
 
+    private List<Book> books;
+    private Book book;
+
     SharedPreferences sPref;
 
     @Override
@@ -69,9 +74,7 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 
-        Objects.requireNonNull(getSupportActionBar()).setDisplayShowHomeEnabled(true);
-        getSupportActionBar().setLogo(R.mipmap.ic_launcher);
-        getSupportActionBar().setDisplayUseLogoEnabled(true);
+        // No logo in the toolbar: it needs the room for the picture's title and credit line.
 
         imageViewLeft  = findViewById(R.id.imageView_left);
         imageViewRight = findViewById(R.id.imageView_right);
@@ -103,10 +106,92 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
         centerImageView.setOnImageCommandsListener(brushImageView);
         centerImageView.setOnImageCallbackListener(centerImageView);
 
+        sPref = getPreferences(MODE_PRIVATE);
+        books = Library.load(this);
         brushImageView.loadAsset("brush7.svg");
-        centerImageView.loadAsset("Gerald_G_Beach_Trip_2.svg");
+        openLastPicture();
 
         centerImageView.post(this::helpOnStartWindow);
+    }
+
+    // ── Books and pictures ───────────────────────────────────────────────────
+
+    private void openLastPicture() {
+        String code = sPref.getString(PREF_BOOK, Library.CLASSIC);
+        String file = sPref.getString(PREF_PICTURE, null);
+        Book last = books.get(0);
+        for (Book b : books) {
+            if (b.code.equals(code)) last = b;
+        }
+        Book.Picture picture = last.pictures.get(0);
+        for (Book.Picture p : last.pictures) {
+            if (p.file.equals(file)) picture = p;
+        }
+        openPicture(last, picture);
+    }
+
+    private void openPicture(Book b, Book.Picture picture) {
+        book = b;
+        centerImageView.loadPicture(b, picture);
+        sPref.edit().putString(PREF_BOOK, b.code).putString(PREF_PICTURE, picture.file).apply();
+        // The picture's title, with the credit line for whoever drew it underneath.
+        Objects.requireNonNull(getSupportActionBar()).setTitle(picture.title);
+        getSupportActionBar().setSubtitle(b.creditFor(picture));
+        invalidateOptionsMenu();
+    }
+
+    private void showPicturePicker() {
+        String[] titles = new String[book.pictures.size()];
+        for (int i = 0; i < titles.length; i++) titles[i] = book.pictures.get(i).title;
+        new AlertDialog.Builder(this)
+                .setTitle(book.title)
+                .setItems(titles, (dialog, which) -> openPicture(book, book.pictures.get(which)))
+                .show();
+    }
+
+    /** Each book as its tile, title and credit; picking one opens its first picture. */
+    private void showBookPicker() {
+        final float density = getResources().getDisplayMetrics().density;
+        final int pad = (int) (12 * density);
+        final int tile = (int) (56 * density);
+        ArrayAdapter<Book> adapter = new ArrayAdapter<Book>(this, 0, books) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                Book b = books.get(position);
+                LinearLayout row = new LinearLayout(MainActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(pad * 2, pad, pad * 2, pad);
+
+                ImageView image = new ImageView(MainActivity.this);
+                image.setImageResource(R.mipmap.ic_launcher);  // until the book's tile is read
+                if (b.cover != null) BookAboutDialog.loadInto(MainActivity.this, b, b.cover, 256, image, null);
+                image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                row.addView(image, new LinearLayout.LayoutParams(tile, tile));
+
+                LinearLayout texts = new LinearLayout(MainActivity.this);
+                texts.setOrientation(LinearLayout.VERTICAL);
+                texts.setPadding(pad, 0, 0, 0);
+                TextView title = new TextView(MainActivity.this);
+                title.setText(b.title);
+                title.setTextSize(18);
+                title.setTextColor(Color.BLACK);
+                TextView credit = new TextView(MainActivity.this);
+                credit.setText(b.credit);
+                credit.setTextColor(Color.DKGRAY);
+                texts.addView(title);
+                texts.addView(credit);
+                row.addView(texts);
+                return row;
+            }
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.select_book)
+                .setAdapter(adapter, (dialog, which) -> {
+                    Book b = books.get(which);
+                    openPicture(b, b.pictures.get(0));
+                })
+                .show();
     }
 
     // ── Color-picker visibility ──────────────────────────────────────────────
@@ -302,6 +387,13 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
     }
 
     @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        menu.findItem(R.id.action_select_book).setVisible(books.size() > 1);
+        menu.findItem(R.id.action_book_about).setVisible(book != null && book.about != null);
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int itemId = item.getItemId();
         if (itemId == R.id.action_share) {
@@ -349,11 +441,13 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
                     .setNegativeButton(android.R.string.no, null).show();
             return true;
         } else if (itemId == R.id.action_select_image) {
-            new AlertDialog.Builder(this)
-                .setTitle(R.string.select_image)
-                .setItems(COLORING_FILE_NAMES, (dialog, which) ->
-                        centerImageView.loadAsset(COLORING_FILES[which]))
-                .show();
+            showPicturePicker();
+            return true;
+        } else if (itemId == R.id.action_select_book) {
+            showBookPicker();
+            return true;
+        } else if (itemId == R.id.action_book_about) {
+            BookAboutDialog.show(this, book);
             return true;
         } else if (itemId == R.id.action_gray_colors) {
             showGrayColorsDialog();
@@ -383,7 +477,6 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
 
     public void helpOnStartWindow() {
         final String isShowStr = "isShowPref";
-        sPref = getPreferences(MODE_PRIVATE);
         boolean isShow = sPref.getBoolean(isShowStr, true);
         if (isShow) {
             final AppCompatDialog helpWindow = new AppCompatDialog(this);

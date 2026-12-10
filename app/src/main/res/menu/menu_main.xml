@@ -48,6 +48,18 @@
         app:showAsAction="collapseActionView" />
 
     <item
+        android:id="@+id/action_select_book"
+        android:orderInCategory="126"
+        android:title="@string/select_book"
+        app:showAsAction="collapseActionView" />
+
+    <item
+        android:id="@+id/action_book_about"
+        android:orderInCategory="128"
+        android:title="@string/about_this_book"
+        app:showAsAction="collapseActionView" />
+
+    <item
         android:id="@+id/action_gray_colors"
         android:orderInCategory="127"
         android:title="@string/gray_colors"

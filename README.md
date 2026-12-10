@@ -31,7 +31,7 @@ a white background. Photos, pencil shading and cross-hatching don't work. Make s
 **3. Convert it** straight into the app's assets. Use a lowercase file name without spaces:
 
 ```powershell
-tools\.venv\Scripts\python tools\png2coloring.py C:\path\to\dog.jpg -o app\src\main\assets\dog.svg
+tools\.venv\Scripts\python tools\png2coloring.py C:\path\to\dog.jpg -o app\src\main\assets\books\classic\dog.svg
 ```
 
 It prints a summary, for example:
@@ -59,26 +59,47 @@ as noise are circled in blue. If something looks wrong, run step 3 again with on
 
 Run `tools\.venv\Scripts\python tools\png2coloring.py --help` for every option.
 
-**5. Add it to the picture menu.** In `app/src/main/java/ml/fomi/apps/coloringbook/MainActivity.java`, add the
-file name to `COLORING_FILES` and the menu name to `COLORING_FILE_NAMES`, in the same position:
+**5. Add it to the picture menu.** Pictures come in books. Each book is a folder under `app/src/main/assets/books/`
+with a `book.json` that lists its pictures in menu order. Add an entry to the Classic book's
+`app/src/main/assets/books/classic/book.json`:
 
-```java
-private static final String[] COLORING_FILES = {
-    "Gerald_G_Beach_Trip_2.svg", "alien.svg", "ul.svg", "roller-skates-svgrepo-com.svg",
-    "skate-panda.svg", "dog.svg"
-};
-private static final String[] COLORING_FILE_NAMES = {
-    "Beach Trip", "Alien", "UL", "Skates", "Skate Panda", "Dog"
-};
+```json
+{
+  "file": "dog.svg",
+  "title": "Dog",
+  "credit": "Picture by Jane Doe",
+  "sha256": "…"
+}
 ```
 
-Colors are saved per file name, so renaming the SVG later starts that picture over.
+- `credit` is shown under the title. Leave it out to use the book's credit line.
+- `sha256` is the file's hash: `sha256sum app/src/main/assets/books/classic/dog.svg` in Git Bash, or
+  `Get-FileHash app\src\main\assets\books\classic\dog.svg` in PowerShell. `./gradlew testDebugUnitTest`
+  checks every built-in book and, if a hash is wrong, prints the right one.
+
+Colors are saved per book and file name. When a picture's file changes, update its `sha256`: the app then starts
+that picture over, since the old colors would land on the wrong areas.
+
+For a book of its own, copy the Classic folder's layout into a new folder named after the book's `code`, and give
+it a `title` and `credit`. A book can also have an About page; see the debug-only sample book in
+`app/src/debug/assets/books/sample/book.json` for every field.
 
 **6. Build and install** with a phone or emulator connected: `./gradlew installDebug` in Git Bash (the repo has
 no `gradlew.bat`, so PowerShell can't run it), or **Run** in Android Studio.
 
-**7. Open it** from the menu: **Select image**, then your picture. A picture the app hasn't seen before opens
-with random colors; choose **Clear all** for a white page to color.
+**7. Open it** from the menu: **Select image**, then your picture. In the Classic book a picture the app hasn't
+seen before opens with random colors; choose **Clear all** for a white page to color. Other books start white
+unless their `book.json` says `"start": "random"`.
+
+**Picture credits** for the Classic book:
+
+| Picture | Source |
+|---|---|
+| Beach Trip | Gerald_G, [Openclipart](http://openclipart.org/detail/8420/beach-trip-by-gerald_g-8420), public domain |
+| Alien | laurent, [Openclipart](http://openclipart.org/detail/4979/little-green-alien-by-laurent), public domain |
+| Skate Panda | pianoBrad, [Openclipart](https://openclipart.org/detail/187797/skating-panda-coloring-page-by-pianobrad-187797), public domain |
+| Skates | SVG Repo (`roller-skates-svgrepo-com.svg`); license not recorded |
+| UL | From the original Coloring Book app by fomirius; source and license not recorded |
 
 **Tap-to-Sector Flow**
 

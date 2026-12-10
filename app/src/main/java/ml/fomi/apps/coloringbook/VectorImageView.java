@@ -29,6 +29,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import ml.fomi.apps.coloringbook.book.Book;
 import ml.fomi.apps.coloringbook.db.SectorsDAO;
 import ml.formi.apps.R;
 
@@ -100,12 +101,27 @@ public abstract class VectorImageView extends AppCompatImageView {
         return ready;
     }
 
+    /** Loads an SVG from the app's assets; its colors are saved under the asset name. */
     public void loadAsset(String assetName) {
+        load(Sharp.loadAsset(getContext().getAssets(), assetName), assetName, null, false);
+    }
+
+    /** Loads one of a book's pictures. */
+    public void loadPicture(Book book, Book.Picture picture) {
+        if (book.source == null) throw new IllegalArgumentException("book has no source");
+        load(book.source.svg(getContext(), picture.file), book.keyFor(picture), picture.sha256, book.startWhite);
+    }
+
+    /**
+     * @param key        what the picture's colors are saved under
+     * @param sha256     the file's hash, or null if unknown; a changed file resets its colors
+     * @param startWhite unsaved areas start white instead of a random color
+     */
+    protected void load(Sharp sharp, String key, @Nullable String sha256, boolean startWhite) {
         final int generation = ++loadGeneration;
         ready = false;
 
-        SvgCollector collector = new SvgCollector(new SectorsDAO(getContext(), assetName));
-        Sharp sharp = Sharp.loadAsset(getContext().getAssets(), assetName);
+        SvgCollector collector = new SvgCollector(new SectorsDAO(getContext(), key, sha256), startWhite);
         sharp.setOnElementListener(collector);
         sharp.getDrawable(this, sd -> {
             if (generation != loadGeneration) return;  // superseded, or the view was cleaned up
@@ -147,6 +163,7 @@ public abstract class VectorImageView extends AppCompatImageView {
      */
     private final class SvgCollector implements OnSvgElementListener {
         final SectorsDAO dao;
+        final boolean startWhite;
         final List<Shape> shapes = new ArrayList<>();
         final List<Path> sectorPaths = new ArrayList<>();
         final List<Float> brushSectors = new ArrayList<>();
@@ -165,8 +182,9 @@ public abstract class VectorImageView extends AppCompatImageView {
         private int legacyCount;
         private final List<Integer> legacyVisible = new ArrayList<>();
 
-        SvgCollector(SectorsDAO dao) {
+        SvgCollector(SectorsDAO dao, boolean startWhite) {
             this.dao = dao;
+            this.startWhite = startWhite;
         }
 
         @Override
@@ -232,7 +250,7 @@ public abstract class VectorImageView extends AppCompatImageView {
                 } else if (i < saved) {
                     colors.add(savedColors.get(i));
                 } else {
-                    colors.add(randomColor());
+                    colors.add(startWhite ? Color.WHITE : randomColor());
                 }
             }
         }

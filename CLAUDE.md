@@ -41,7 +41,10 @@ This is an Android coloring book application that allows users to color SVG vect
 - **Database Layer**: SQLite storage for sector coloring data
 
 ### Assets
-- SVG files in `app/src/main/assets/`: `brush7.svg`, `ul.svg`
+- Pictures come in books: `app/src/main/assets/books/<code>/book.json` lists a book's pictures, credit line and
+  optional About page (parsed by `book/Book.java`, found by `book/Library.java`). The built-in book is `classic`;
+  debug builds also have `app/src/debug/assets/books/sample`. `brush7.svg` (the color brush) stays in `assets/`.
+- Saved colors are keyed `<book code>/<file>`; a changed `sha256` in book.json resets that picture's colors.
 - Standard Android resources in `res/` directories
 
 ## Development Notes

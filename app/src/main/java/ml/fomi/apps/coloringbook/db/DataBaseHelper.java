@@ -11,6 +11,8 @@ import android.database.sqlite.SQLiteOpenHelper;
 public class DataBaseHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "regions-db";
+    // Still 1: a version bump would make installing an older build crash (no downgrade path).
+    // New tables are added in onOpen() with CREATE TABLE IF NOT EXISTS instead.
     private static final int DATABASE_VERSION = 1;
 
     //public static final String SECTORS_TABLE = "regions";
@@ -19,9 +21,12 @@ public class DataBaseHelper extends SQLiteOpenHelper {
     public static final String ID_ROW = "id";
     public static final String KEY_MAP = "map";
     public static final String COLOR_COLUMN = "color";
+    public static final String SHA256_COLUMN = "sha256";
 
     public enum TABLES {
-        SECTORS_TABLE("sectors");
+        SECTORS_TABLE("sectors"),
+        /** The file hash each picture's saved colors belong to. */
+        PICTURES_TABLE("pictures");
 
         private final String str;
 
@@ -42,6 +47,11 @@ public class DataBaseHelper extends SQLiteOpenHelper {
             + COLOR_COLUMN + " TEXT"
             + ")";
 
+    public static final String CREATE_PICTURES_TABLE = "CREATE TABLE IF NOT EXISTS "
+            + TABLES.PICTURES_TABLE + "(" + KEY_MAP + " TEXT PRIMARY KEY, "
+            + SHA256_COLUMN + " TEXT NOT NULL"
+            + ")";
+
     private static DataBaseHelper instance;
 
     public static synchronized DataBaseHelper getHelper(Context context) {
@@ -60,6 +70,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
         if (!db.isReadOnly()) {
             // Enable foreign key constraints
             db.execSQL("PRAGMA foreign_keys=ON;");
+            db.execSQL(CREATE_PICTURES_TABLE);
         }
     }
 
@@ -69,8 +80,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
     }
 
     @Override
-    public void onUpgrade(SQLiteDatabase sqLiteDatabase, int i, int i1) {
-        sqLiteDatabase.execSQL("DROP TABLE IF EXISTS " + TABLES.SECTORS_TABLE);
-        onCreate(sqLiteDatabase);
+    public void onUpgrade(SQLiteDatabase sqLiteDatabase, int oldVersion, int newVersion) {
+        // Never drop the sectors table: it holds people's colors.
     }
 }
