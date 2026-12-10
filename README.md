@@ -1,9 +1,13 @@
 # Coloring Book
-There is an example for using SVG images in Android
 
-Used libraries from:  
-https://github.com/Pixplicity/sharp  
-https://github.com/chrisbanes/PhotoView  
+An Android coloring book. Pictures are SVG files that come in books; tap an area of a picture to fill it with the
+current color. Pictures by local authors and artists are on the way; the Classic book's pictures are placeholders.
+
+Open-source libraries used:
+
+- [Sharp](https://github.com/Pixplicity/sharp) by Pixplicity (Apache License 2.0) parses and draws the SVG files.
+- [PhotoView](https://github.com/chrisbanes/PhotoView) by Chris Banes (Apache License 2.0) handles zooming and
+  panning; a copy is in `photoview/`.
 
 ## How To Import .png/.jpg Files
 
@@ -87,7 +91,7 @@ it a `title` and `credit`. A book can also have an About page; see the debug-onl
 **6. Build and install** with a phone or emulator connected: `./gradlew installDebug` in Git Bash (the repo has
 no `gradlew.bat`, so PowerShell can't run it), or **Run** in Android Studio.
 
-**7. Open it** from the menu: **Select image**, then your picture. In the Classic book a picture the app hasn't
+**7. Open it** from the menu: **Pictures**, then your picture. In the Classic book a picture the app hasn't
 seen before opens with random colors; choose **Clear all** for a white page to color. Other books start white
 unless their `book.json` says `"start": "random"`.
 
@@ -99,36 +103,17 @@ unless their `book.json` says `"start": "random"`.
 | Alien | laurent, [Openclipart](http://openclipart.org/detail/4979/little-green-alien-by-laurent), public domain |
 | Skate Panda | pianoBrad, [Openclipart](https://openclipart.org/detail/187797/skating-panda-coloring-page-by-pianobrad-187797), public domain |
 | Skates | SVG Repo (`roller-skates-svgrepo-com.svg`); license not recorded |
-| UL | From the original Coloring Book app by fomirius; source and license not recorded |
 
-**Tap-to-Sector Flow**
+## How coloring works
 
-PhotoViewAttacher delivers (x, y) as 0.0–1.0 fractions of drawable size
-→ PhilImageView.onPhotoTap()
-→ VectorImageView.getSector(x, y)
-lX = round(x * actW)        // scale to SVG pixel coords
-lY = round(y * actH)
-sector = ((bitmapMap.getPixel(lX, lY) << 16) >>> 16) - 1
-→ setSectorColor(sector, color)  // update in-memory + async DB write
-→ updatePicture()                // redraw all paths with current colors
+An *area* is a filled SVG `<path>` that has an `id`. Everything else (paths without an `id`, and the outline of
+every path) keeps the paint it was drawn with. `PictureView` keeps every shape in drawing order, with SVG
+transforms applied, and redraws the picture with each area in its own color.
 
-**Key Mechanisms**
+Taps are matched to areas with a hidden bitmap the size of the picture, in which area *n* is drawn, without
+anti-aliasing, in the color *n* + 1. A tap is turned from view coordinates into picture coordinates by undoing
+the current zoom and pan, and the pixel there gives the area: one lookup, however many areas there are.
 
-**Hit-map** bitmap (createMap(), line 250): Each sector path is drawn with color i+1 and alpha=0xFF, anti-aliasing OFF.
-This creates a lookup table where pixel color encodes sector ID. The bit extraction (pixel << 16) >>> 16 isolates the
-lower 16 bits (green+blue channels), supporting up to 65534 sectors.
-
-**SVG element classification** (`VectorImageView.SvgCollector`): every filled path with an `id`
-attribute is a colorable sector. Everything else keeps the paint it was drawn with: paths without an `id`, and
-the outline (stroke) of any path. All shapes are kept in drawing order, with SVG transforms applied, so
-`updatePicture()` redraws them as they appear in the file. Only `<path>` elements are redrawn.
-
-**Coordinate consistency**: actW/actH are set from sharpDrawable.getPicture().getWidth()/getHeight() in createMap(), and
-bitmapMap is created at exactly those dimensions. getSector() uses the same actW/actH for scaling — no mismatch
-possible.
-
-**Edge bounds**: Math.round(1.0f * actW) = actW, which fails lX < bitmapMap.getWidth(), so taps at the exact right/bottom
-edge return -1 (invalid). This is correct — avoids off-by-one out-of-bounds.
-
-**Overall**: The design of encoding sector IDs as pixel colors in a hidden bitmap is a clean O(1)
-hit-test approach, and the anti-aliasing-off setting prevents ambiguous boundary pixels.
+Colors are saved in SQLite (`ColorStore`), one row per area, keyed by `<book code>/<file>`, on a single
+background thread so writes keep their order. The palette row (`PaletteView`) shows the current color and the
+8 most recently used, and remembers them between runs.

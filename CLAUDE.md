@@ -4,12 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is an Android coloring book application that allows users to color SVG vector images. The app demonstrates SVG usage in Android and includes custom touch-based color selection and painting functionality.
+An Android coloring book app published by VirtualSoundNW. People color SVG pictures that come in books; each book
+has a credit line and an optional About page. The plan is one free app whose books, from local authors and artists,
+are opened by QR code and downloaded from https://books.virtualsoundnw.cloud. The built-in Classic book's pictures
+are placeholders until the first author's artwork arrives.
 
 ## Key Dependencies and Libraries
 
 - **PhotoView**: Custom fork from `https://github.com/chrisbanes/PhotoView` (in `photoview/` module)
-- **Sharp library**: For SVG rendering from `https://github.com/Pixplicity/sharp` (in `vectimage/` module)
+- **Sharp library**: SVG parsing and drawing, `com.pixplicity.sharp:sharp` from Maven Central (its pom has a broken
+  "unspecified" dependency, so it is declared with `transitive = false`)
 - **Android SDK**: Target/Compile SDK 36, Min SDK 26
 - **Java**: Source and target are Java 17. Gradle runs its daemon on JDK 21 (`gradle/gradle-daemon-jvm.properties`) and downloads that JDK itself if it is missing; launching the wrapper needs JDK 17 or newer
 
@@ -20,42 +24,44 @@ This is an Android coloring book application that allows users to color SVG vect
 - **Build**: `./gradlew build`
 - **Assemble**: `./gradlew assemble`
 - **Tests**: `./gradlew test` and `./gradlew connectedAndroidTest`
-- **Lint**: `./gradlew lint` (uses lint-baseline.xml)
+- **Lint**: `./gradlew lint` (no baseline: fix new warnings)
 - **Clean**: `./gradlew clean`
 
 ## Architecture
 
 ### Module Structure
 - **app/**: Main Android application module
-  - Core activity: `MainActivity.java` - handles color picker UI and main app logic
-  - Custom views: `PhilImageView.java` (main coloring canvas), `BrushImageView.java`, `VectorImageView.java`
-  - Database: SQLite with `DataBaseHelper.java`, `SectorsDAO.java`, `dbsDAO.java`
-- **photoview/**: Custom photo viewing library (fork)
-- **vectimage/**: SVG vector image handling library
-
-### Key Components
-- **MainActivity**: Main activity with color picker gradients, touch handling, and menu actions (share, undo, clear)
-- **PhilImageView**: Central coloring canvas that extends VectorImageView with PhotoView integration
-- **BrushImageView**: Displays current brush/color selection
-- **VectorImageView**: Base class for SVG rendering and touch interaction
-- **Database Layer**: SQLite storage for sector coloring data
+  - `MainActivity.java`: the color strips, menu actions and dialogs (help, about, zoom, grays, pickers)
+  - `PictureView.java`: the coloring canvas (SVG areas, hit map, undo, share, zoom via PhotoViewAttacher)
+  - `PaletteView.java` and `Palette.java`: the row of color boxes (current color plus 8 recent, saved in
+    SharedPreferences); `Palette` holds the rules and is unit tested
+  - `ColorStore.java`: SQLite storage of colors per picture area, with sha256 resets
+  - `Gradients.java`: color math for the strips (unit tested)
+  - `book/`: `Book`, `BookSource`, `Library`; `BookAboutDialog.java` shows a book's About page
+- **photoview/**: modified copy of Chris Banes' PhotoView (Apache 2.0, LICENSE in the folder)
+- **tools/png2coloring.py**: turns a PNG/JPG line drawing into a colorable SVG (README: "How To Import")
 
 ### Assets
 - Pictures come in books: `app/src/main/assets/books/<code>/book.json` lists a book's pictures, credit line and
   optional About page (parsed by `book/Book.java`, found by `book/Library.java`). The built-in book is `classic`;
-  debug builds also have `app/src/debug/assets/books/sample`. `brush7.svg` (the color brush) stays in `assets/`.
+  debug builds also have `app/src/debug/assets/books/sample`.
 - Saved colors are keyed `<book code>/<file>`; a changed `sha256` in book.json resets that picture's colors.
 - Standard Android resources in `res/` directories
 
 ## Development Notes
 
-- **Namespace**: `ml.formi.apps` (note: there's a typo in namespace vs package name `ml.fomi.apps`)
-- **Version**: Currently 2.3.0 (versionCode 5)
-- **ProGuard**: Enabled for release builds with custom rules in `proguard-rules.pro`
-- **Lint**: Uses baseline file at `app/lint-baseline.xml`
+- **Package, namespace and applicationId**: `cloud.virtualsoundnw.coloringbook`. The applicationId is permanent once
+  uploaded to Google Play
+- **Version**: 1.0 (versionCode 1)
+- **R8**: minify and resource shrinking on for release builds; `proguard-rules.pro` has no rules yet
+- **Original code**: this repo began as a fork of fomirius/coloringbook, which has no license. None of its code or
+  pictures remain; don't bring any back from history
 
 ## Special Configurations
 
 - **Gradle Properties**: Custom JVM args for memory management, parallel builds enabled
-- **Repositories**: Dependencies resolve from Google and Maven Central only; PhotoView and Sharp are local modules, so JitPack is not used. Never commit tokens to `gradle.properties`: put any needed credentials in `~/.gradle/gradle.properties`
-- **GitHub Actions**: Has CI workflows for Android builds (`android.yml`, `gradle.yml`)
+- **Repositories**: Dependencies resolve from Google and Maven Central only; PhotoView is a local module and Sharp comes from Maven Central, so JitPack is not used. Never commit tokens to `gradle.properties`: put any needed credentials in `~/.gradle/gradle.properties`
+- **GitHub Actions**: `android.yml` builds and tests PRs into `master`; `claude-code-review.yml` reviews a PR once
+  when it's opened (comment `@claude review` for another, via `claude.yml`). The review action runs only if its
+  workflow file is identical to `master`'s, so change it only in a PR of its own. `gradle.yml` targets a `main`
+  branch that doesn't exist, so it never runs
