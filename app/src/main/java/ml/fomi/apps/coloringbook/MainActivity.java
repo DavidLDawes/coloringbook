@@ -74,9 +74,7 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
         Toolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 
-        Objects.requireNonNull(getSupportActionBar()).setDisplayShowHomeEnabled(true);
-        getSupportActionBar().setLogo(R.mipmap.ic_launcher);
-        getSupportActionBar().setDisplayUseLogoEnabled(true);
+        // No logo in the toolbar: it needs the room for the picture's title and credit line.
 
         imageViewLeft  = findViewById(R.id.imageView_left);
         imageViewRight = findViewById(R.id.imageView_right);
@@ -181,8 +179,10 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
                 TextView title = new TextView(MainActivity.this);
                 title.setText(b.title);
                 title.setTextSize(18);
+                title.setTextColor(Color.BLACK);
                 TextView credit = new TextView(MainActivity.this);
                 credit.setText(b.credit);
+                credit.setTextColor(Color.DKGRAY);
                 texts.addView(title);
                 texts.addView(credit);
                 row.addView(texts);

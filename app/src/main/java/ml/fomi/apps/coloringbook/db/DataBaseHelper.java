@@ -11,8 +11,9 @@ import android.database.sqlite.SQLiteOpenHelper;
 public class DataBaseHelper extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "regions-db";
-    // 2: adds the pictures table.
-    private static final int DATABASE_VERSION = 2;
+    // Still 1: a version bump would make installing an older build crash (no downgrade path).
+    // New tables are added in onOpen() with CREATE TABLE IF NOT EXISTS instead.
+    private static final int DATABASE_VERSION = 1;
 
     //public static final String SECTORS_TABLE = "regions";
     //public static final String BRUSH_TABLE = "brush";
@@ -46,7 +47,7 @@ public class DataBaseHelper extends SQLiteOpenHelper {
             + COLOR_COLUMN + " TEXT"
             + ")";
 
-    public static final String CREATE_PICTURES_TABLE = "CREATE TABLE "
+    public static final String CREATE_PICTURES_TABLE = "CREATE TABLE IF NOT EXISTS "
             + TABLES.PICTURES_TABLE + "(" + KEY_MAP + " TEXT PRIMARY KEY, "
             + SHA256_COLUMN + " TEXT NOT NULL"
             + ")";
@@ -69,18 +70,17 @@ public class DataBaseHelper extends SQLiteOpenHelper {
         if (!db.isReadOnly()) {
             // Enable foreign key constraints
             db.execSQL("PRAGMA foreign_keys=ON;");
+            db.execSQL(CREATE_PICTURES_TABLE);
         }
     }
 
     @Override
     public void onCreate(SQLiteDatabase sqLiteDatabase) {
         sqLiteDatabase.execSQL(CREATE_SECTORS_TABLE);
-        sqLiteDatabase.execSQL(CREATE_PICTURES_TABLE);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase sqLiteDatabase, int oldVersion, int newVersion) {
-        // Keep people's colors: add what's new, never drop the sectors table.
-        if (oldVersion < 2) sqLiteDatabase.execSQL(CREATE_PICTURES_TABLE);
+        // Never drop the sectors table: it holds people's colors.
     }
 }

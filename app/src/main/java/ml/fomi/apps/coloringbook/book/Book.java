@@ -12,6 +12,7 @@ import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -137,7 +138,7 @@ public final class Book {
         List<Picture> list = new ArrayList<>();
         for (int i = 0; i < p.length(); i++) {
             JSONObject e = p.getJSONObject(i);
-            String sha = e.has("sha256") ? e.getString("sha256") : null;
+            String sha = e.has("sha256") ? e.getString("sha256").toLowerCase(Locale.ROOT) : null;
             if (sha != null && !SHA256.matcher(sha).matches()) throw new JSONException("bad sha256: " + sha);
             list.add(new Picture(file(e, "file", true), text(e, "title", MAX_TITLE, true),
                     text(e, "credit", MAX_CREDIT, false), sha));

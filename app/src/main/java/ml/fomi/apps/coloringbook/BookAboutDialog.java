@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.text.InputType;
@@ -57,6 +58,7 @@ final class BookAboutDialog {
 
         TextView credit = text(activity, book.credit, 14);
         credit.setTypeface(null, Typeface.ITALIC);
+        credit.setTextColor(Color.DKGRAY);
         column.addView(credit);
 
         Bitmap photo = decode(activity, book, about.photo, 480);
@@ -199,6 +201,7 @@ final class BookAboutDialog {
         TextView view = new TextView(activity);
         view.setText(s);
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        view.setTextColor(Color.BLACK);
         return view;
     }
 

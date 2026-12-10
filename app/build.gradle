@@ -28,6 +28,19 @@ android {
     lint {
         baseline = file("lint-baseline.xml")
     }
+    testOptions {
+        unitTests.all { test ->
+            // BuiltInBooksTest reads the book folders directly, so they are inputs too:
+            // editing only a book.json must rerun the tests.
+            test.inputs.dir('src/main/assets/books').withPathSensitivity(PathSensitivity.RELATIVE)
+            test.inputs.dir('src/debug/assets/books').withPathSensitivity(PathSensitivity.RELATIVE)
+            // Show why a test failed (e.g. the right sha256 for a book file) in the console.
+            test.testLogging {
+                events 'failed'
+                exceptionFormat = 'full'
+            }
+        }
+    }
 }
 
 dependencies {

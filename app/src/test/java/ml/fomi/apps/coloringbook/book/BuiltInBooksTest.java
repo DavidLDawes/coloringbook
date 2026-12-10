@@ -2,6 +2,7 @@ package ml.fomi.apps.coloringbook.book;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -47,7 +48,10 @@ public class BuiltInBooksTest {
                 File f = new File(dir, p.file);
                 assertTrue(f + " is missing", f.isFile());
                 assertTrue(dir + ": built-in pictures need a sha256", p.sha256 != null);
-                assertEquals(f + ": sha256 in book.json is out of date", p.sha256, sha256(f));
+                String actual = sha256(f);
+                if (!actual.equals(p.sha256)) {
+                    fail(f + ": sha256 in book.json is out of date; the file's sha256 is " + actual);
+                }
             }
             List<String> images = new ArrayList<>();
             if (book.cover != null) images.add(book.cover);

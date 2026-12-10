@@ -135,8 +135,16 @@ public class BookTest {
         assertThrows(JSONException.class, () -> parse(full().put("start", "black")));
         assertThrows(JSONException.class, () -> {
             JSONObject o = full();
-            o.getJSONArray("pictures").getJSONObject(0).put("sha256", "AB".repeat(32));
+            o.getJSONArray("pictures").getJSONObject(0).put("sha256", "ab".repeat(31));
             parse(o);
         });
+    }
+
+    @Test
+    public void acceptsUppercaseHashes() throws JSONException {
+        // PowerShell's Get-FileHash prints uppercase.
+        JSONObject o = full();
+        o.getJSONArray("pictures").getJSONObject(0).put("sha256", "AB".repeat(32));
+        assertEquals("ab".repeat(32), parse(o).pictures.get(0).sha256);
     }
 }
