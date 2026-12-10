@@ -2,7 +2,7 @@
   "code": "classic",
   "version": 1,
   "title": "Classic Pictures",
-  "credit": "Pictures from Openclipart, SVG Repo and the original Coloring Book app",
+  "credit": "Pictures from Openclipart and SVG Repo",
   "start": "random",
   "pictures": [
     {
@@ -16,12 +16,6 @@
       "title": "Alien",
       "credit": "Picture by laurent",
       "sha256": "5544156926053efd1c13a2bcda8887f805b2e530551d650df5f20dd6e33c99c3"
-    },
-    {
-      "file": "ul.svg",
-      "title": "UL",
-      "credit": "From the original app",
-      "sha256": "93c251217a80444e86480ad7965ebd15adac72aea090cc1346587fc1c71bd182"
     },
     {
       "file": "roller-skates-svgrepo-com.svg",

@@ -1,70 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Toolbar, the palette row, then the picture between the shade strip and the hue strip. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="true"
-    tools:context="ml.fomi.apps.coloringbook.MainActivity">
+    android:orientation="vertical"
+    tools:context=".MainActivity">
 
-    <com.google.android.material.appbar.AppBarLayout
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:visibility="visible">
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/toolbar" />
 
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="?attr/colorPrimary" />
-
-    </com.google.android.material.appbar.AppBarLayout>
+    <cloud.virtualsoundnw.coloringbook.PaletteView
+        android:id="@+id/palette"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:layout_marginHorizontal="4dp"
+        android:layout_marginTop="4dp" />
 
     <RelativeLayout
-        android:id="@+id/content_layout"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginTop="?attr/actionBarSize"
-        android:padding="5dp">
-
-        <ml.fomi.apps.coloringbook.BrushImageView
-            android:id="@+id/imageView_brush"
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_alignParentStart="true"
-            android:layout_alignParentTop="true"
-            android:layout_marginBottom="5dp"
-            android:scaleType="fitXY" />
+        android:padding="4dp">
 
         <ImageView
-            android:id="@+id/imageView_left"
+            android:id="@+id/shades"
             android:layout_width="35dp"
             android:layout_height="match_parent"
-            android:layout_below="@+id/imageView_brush"
-            android:background="#ff0000"
-            tools:ignore="ContentDescription" />
+            android:layout_alignParentStart="true"
+            android:contentDescription="@string/shades_description" />
 
         <ImageView
-            android:id="@+id/imageView_right"
+            android:id="@+id/hues"
             android:layout_width="35dp"
             android:layout_height="match_parent"
             android:layout_alignParentEnd="true"
-            android:layout_below="@+id/imageView_brush"
-            android:background="#ff0000ff"
-            tools:ignore="ContentDescription" />
+            android:contentDescription="@string/hues_description" />
 
-        <ml.fomi.apps.coloringbook.PhilImageView
-            android:id="@+id/imageView_center"
+        <cloud.virtualsoundnw.coloringbook.PictureView
+            android:id="@+id/picture"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_below="@+id/imageView_brush"
-            android:layout_toEndOf="@id/imageView_left"
-            android:layout_toStartOf="@id/imageView_right"
-            android:adjustViewBounds="true"
-            android:background="@color/colorBackground"
-            android:padding="@dimen/padPhilImage"
-            android:scaleType="matrix"
-            android:src="@drawable/sandglass"
-            tools:ignore="ContentDescription" />
-
+            android:layout_toStartOf="@id/hues"
+            android:layout_toEndOf="@id/shades"
+            android:background="@android:color/white"
+            android:contentDescription="@string/picture_description" />
     </RelativeLayout>
-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+</LinearLayout>

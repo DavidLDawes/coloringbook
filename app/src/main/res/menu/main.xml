@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Share and Undo in the toolbar; everything else in the overflow menu, in this order. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_share"
+        android:icon="@drawable/ic_share"
+        android:title="@string/share"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_undo"
+        android:icon="@drawable/ic_undo"
+        android:title="@string/undo"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_pictures"
+        android:title="@string/pictures" />
+    <item
+        android:id="@+id/action_books"
+        android:title="@string/books" />
+    <item
+        android:id="@+id/action_book_about"
+        android:title="@string/about_this_book" />
+    <item
+        android:id="@+id/action_grays"
+        android:title="@string/grays" />
+    <item
+        android:id="@+id/action_toggle_colors"
+        android:title="@string/hide_colors" />
+    <item
+        android:id="@+id/action_zoom"
+        android:title="@string/zoom" />
+    <item
+        android:id="@+id/action_clear_all"
+        android:title="@string/clear_all" />
+    <item
+        android:id="@+id/action_color_white"
+        android:title="@string/color_white" />
+    <item
+        android:id="@+id/action_about"
+        android:title="@string/about" />
+</menu>
