@@ -104,6 +104,11 @@ unless their `book.json` says `"start": "random"`.
 | Skate Panda | pianoBrad, [Openclipart](https://openclipart.org/detail/187797/skating-panda-coloring-page-by-pianobrad-187797), public domain |
 | Skates | SVG Repo (`roller-skates-svgrepo-com.svg`); license not recorded |
 
+## Book server
+
+`server/` is the web side: a Cloudflare Worker at https://books.virtualsoundnw.cloud that serves books to the app
+and the page each book's QR code opens. See [server/README.md](server/README.md).
+
 ## How coloring works
 
 An *area* is a filled SVG `<path>` that has an `id`. Everything else (paths without an `id`, and the outline of
