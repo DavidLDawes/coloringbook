@@ -80,14 +80,21 @@ public class SectorsDAO extends dbsDAO {
      * one; rows saved for a different version of the file are dropped.
      */
     public List<Integer> load() {
-        if (DatabaseUtils.queryNumEntries(database, TABLE, WHERE_MAP, new String[]{map}) == 0) {
-            for (String old : legacyKeys(map)) {
-                ContentValues values = new ContentValues();
-                values.put(DataBaseHelper.KEY_MAP, map);
-                if (database.update(TABLE, values, WHERE_MAP, new String[]{old}) > 0) break;
+        // One transaction: the rows move to this key and match its file hash, or neither happens.
+        database.beginTransaction();
+        try {
+            if (DatabaseUtils.queryNumEntries(database, TABLE, WHERE_MAP, new String[]{map}) == 0) {
+                for (String old : legacyKeys(map)) {
+                    ContentValues values = new ContentValues();
+                    values.put(DataBaseHelper.KEY_MAP, map);
+                    if (database.update(TABLE, values, WHERE_MAP, new String[]{old}) > 0) break;
+                }
             }
+            if (sha256 != null) checkFileHash();
+            database.setTransactionSuccessful();
+        } finally {
+            database.endTransaction();
         }
-        if (sha256 != null) checkFileHash();
 
         List<Integer> colors = new ArrayList<>();
         rowIds.clear();
@@ -102,6 +109,7 @@ public class SectorsDAO extends dbsDAO {
         return colors;
     }
 
+    /** Call inside a transaction. */
     private void checkFileHash() {
         String saved = null;
         try (Cursor cursor = database.query(PICTURES, new String[]{DataBaseHelper.SHA256_COLUMN},
@@ -109,18 +117,12 @@ public class SectorsDAO extends dbsDAO {
             if (cursor.moveToFirst()) saved = cursor.getString(0);
         }
         if (sha256.equals(saved)) return;
-        database.beginTransaction();
-        try {
-            // No hash saved yet: the rows were saved before hashes were, so keep them.
-            if (saved != null) database.delete(TABLE, WHERE_MAP, new String[]{map});
-            ContentValues values = new ContentValues();
-            values.put(DataBaseHelper.KEY_MAP, map);
-            values.put(DataBaseHelper.SHA256_COLUMN, sha256);
-            database.insertWithOnConflict(PICTURES, null, values, SQLiteDatabase.CONFLICT_REPLACE);
-            database.setTransactionSuccessful();
-        } finally {
-            database.endTransaction();
-        }
+        // No hash saved yet: the rows were saved before hashes were, so keep them.
+        if (saved != null) database.delete(TABLE, WHERE_MAP, new String[]{map});
+        ContentValues values = new ContentValues();
+        values.put(DataBaseHelper.KEY_MAP, map);
+        values.put(DataBaseHelper.SHA256_COLUMN, sha256);
+        database.insertWithOnConflict(PICTURES, null, values, SQLiteDatabase.CONFLICT_REPLACE);
     }
 
     /** Adds rows for the sectors past the saved ones; saved rows are left as they are. */

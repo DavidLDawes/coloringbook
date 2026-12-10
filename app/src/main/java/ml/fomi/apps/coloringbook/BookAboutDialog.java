@@ -28,6 +28,8 @@ import androidx.appcompat.app.AlertDialog;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import ml.fomi.apps.coloringbook.book.Book;
 import ml.formi.apps.R;
@@ -42,6 +44,8 @@ final class BookAboutDialog {
 
     private static final String TAG = "BookAboutDialog";
     private static final Random RANDOM = new Random();
+    /** Book images are decoded here, off the main thread. */
+    private static final ExecutorService IMAGES = Executors.newSingleThreadExecutor();
 
     private BookAboutDialog() {
     }
@@ -61,10 +65,9 @@ final class BookAboutDialog {
         credit.setTextColor(Color.DKGRAY);
         column.addView(credit);
 
-        Bitmap photo = decode(activity, book, about.photo, 480);
-        if (photo != null) {
+        if (about.photo != null) {
             ImageView image = new ImageView(activity);
-            image.setImageBitmap(photo);
+            loadInto(activity, book, about.photo, 480, image, image);
             image.setAdjustViewBounds(true);
             image.setContentDescription(about.name);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -95,8 +98,7 @@ final class BookAboutDialog {
             LinearLayout row = new LinearLayout(activity);
             row.setOrientation(LinearLayout.HORIZONTAL);
             for (Book.Cover cover : about.covers) {
-                View item = coverView(activity, book, cover, density);
-                if (item != null) row.addView(item);
+                row.addView(coverView(activity, book, cover, density));
             }
             HorizontalScrollView scroller = new HorizontalScrollView(activity);
             scroller.addView(row);
@@ -122,11 +124,8 @@ final class BookAboutDialog {
                 .show();
     }
 
-    /** A cover photo with its title; tapping it shows the cover larger. */
-    @Nullable
+    /** A cover photo with its title; tapping it shows the cover larger. Hidden if it can't be read. */
     private static View coverView(Activity activity, Book book, Book.Cover cover, float density) {
-        Bitmap bitmap = decode(activity, book, cover.file, 400);
-        if (bitmap == null) return null;
         int width = (int) (96 * density);
 
         LinearLayout item = new LinearLayout(activity);
@@ -134,7 +133,7 @@ final class BookAboutDialog {
         item.setPadding(0, 0, (int) (12 * density), 0);
 
         ImageView image = new ImageView(activity);
-        image.setImageBitmap(bitmap);
+        loadInto(activity, book, cover.file, 400, image, item);
         image.setAdjustViewBounds(true);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         image.setContentDescription(cover.title);
@@ -148,17 +147,39 @@ final class BookAboutDialog {
     }
 
     private static void showLarge(Activity activity, Book book, Book.Cover cover) {
-        Bitmap bitmap = decode(activity, book, cover.file, 1200);
-        if (bitmap == null) return;
-        ImageView image = new ImageView(activity);
-        image.setImageBitmap(bitmap);
-        image.setAdjustViewBounds(true);
-        image.setContentDescription(cover.title);
-        new AlertDialog.Builder(activity)
-                .setTitle(cover.title)
-                .setView(image)
-                .setPositiveButton(R.string.close, null)
-                .show();
+        IMAGES.execute(() -> {
+            Bitmap bitmap = decode(activity, book, cover.file, 1200);
+            activity.runOnUiThread(() -> {
+                if (bitmap == null || activity.isFinishing() || activity.isDestroyed()) return;
+                ImageView image = new ImageView(activity);
+                image.setImageBitmap(bitmap);
+                image.setAdjustViewBounds(true);
+                image.setContentDescription(cover.title);
+                new AlertDialog.Builder(activity)
+                        .setTitle(cover.title)
+                        .setView(image)
+                        .setPositiveButton(R.string.close, null)
+                        .show();
+            });
+        });
+    }
+
+    /**
+     * Decodes one of the book's images in the background and shows it in {@code image}.
+     * If it can't be read, {@code hideIfMissing} (when given) is hidden.
+     */
+    static void loadInto(Activity activity, Book book, @Nullable String file, int maxPx,
+                         ImageView image, @Nullable View hideIfMissing) {
+        IMAGES.execute(() -> {
+            Bitmap bitmap = decode(activity, book, file, maxPx);
+            image.post(() -> {
+                if (bitmap != null) {
+                    image.setImageBitmap(bitmap);
+                } else if (hideIfMissing != null) {
+                    hideIfMissing.setVisibility(View.GONE);
+                }
+            });
+        });
     }
 
     /** Asks a sum a young child is unlikely to answer, then runs the action if it's right. */
@@ -205,9 +226,9 @@ final class BookAboutDialog {
         return view;
     }
 
-    /** Decodes one of the book's images, scaled down so neither side is much over maxPx. */
+    /** Decodes one of the book's images, scaled down so neither side is much over maxPx. Slow: not on the main thread. */
     @Nullable
-    static Bitmap decode(Activity activity, Book book, @Nullable String file, int maxPx) {
+    private static Bitmap decode(Activity activity, Book book, @Nullable String file, int maxPx) {
         if (file == null || book.source == null) return null;
         try {
             BitmapFactory.Options bounds = new BitmapFactory.Options();

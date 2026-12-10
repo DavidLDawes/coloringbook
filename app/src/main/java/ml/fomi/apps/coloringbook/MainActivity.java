@@ -164,12 +164,8 @@ public class MainActivity extends AppCompatActivity implements OnTouchListener {
                 row.setPadding(pad * 2, pad, pad * 2, pad);
 
                 ImageView image = new ImageView(MainActivity.this);
-                Bitmap cover = BookAboutDialog.decode(MainActivity.this, b, b.cover, 256);
-                if (cover != null) {
-                    image.setImageBitmap(cover);
-                } else {
-                    image.setImageResource(R.mipmap.ic_launcher);
-                }
+                image.setImageResource(R.mipmap.ic_launcher);  // until the book's tile is read
+                if (b.cover != null) BookAboutDialog.loadInto(MainActivity.this, b, b.cover, 256, image, null);
                 image.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 row.addView(image, new LinearLayout.LayoutParams(tile, tile));
 
