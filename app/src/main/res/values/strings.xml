@@ -35,7 +35,7 @@
     <string name="help_title">How to color</string>
     <string name="help_text">Pick a color at the top or from the strips at the sides, then tap an area of the picture to fill it.\n\nPinch or double-tap to zoom in, and drag to move around. Undo takes back the last fill.</string>
     <string name="show_on_start">Show this at start</string>
-    <string name="about_text">Version %1$s\n\nColoring pages from local authors and artists.\n\nOpen-source software used: Sharp by Pixplicity and PhotoView by Chris Banes, both under the Apache License 2.0.</string>
+    <string name="about_text">Version %1$s\n\nColoring pages from local authors and artists, published by VirtualSoundNW.\n\nOpen-source software used: Sharp by Pixplicity and PhotoView by Chris Banes, both under the Apache License 2.0.</string>
     <string name="close">Close</string>
 
     <!-- A book's About page -->
