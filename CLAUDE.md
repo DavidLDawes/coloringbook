@@ -30,7 +30,8 @@ This is an Android coloring book application that allows users to color SVG vect
 - **app/**: Main Android application module
   - `MainActivity.java`: the color strips, menu actions and dialogs (help, about, zoom, grays, pickers)
   - `PictureView.java`: the coloring canvas (SVG areas, hit map, undo, share, zoom via PhotoViewAttacher)
-  - `PaletteView.java`: the row of color boxes (current color plus 8 recent, saved in SharedPreferences)
+  - `PaletteView.java` and `Palette.java`: the row of color boxes (current color plus 8 recent, saved in
+    SharedPreferences); `Palette` holds the rules and is unit tested
   - `ColorStore.java`: SQLite storage of colors per picture area, with sha256 resets
   - `Gradients.java`: color math for the strips (unit tested)
   - `book/`: `Book`, `BookSource`, `Library`; `BookAboutDialog.java` shows a book's About page

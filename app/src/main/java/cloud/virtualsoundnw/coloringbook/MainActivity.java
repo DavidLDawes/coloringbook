@@ -25,6 +25,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import cloud.virtualsoundnw.coloringbook.book.Book;
 import cloud.virtualsoundnw.coloringbook.book.Library;
@@ -51,6 +52,7 @@ public class MainActivity extends AppCompatActivity {
     private PaletteView palette;
     private ImageView shades;
     private ImageView hues;
+    private GradientDrawable shadeGradient;
     private SharedPreferences prefs;
 
     private List<Book> books;
@@ -74,8 +76,8 @@ public class MainActivity extends AppCompatActivity {
 
         picture.setColorSource(palette::takeCurrentColor);
         shadeBase = palette.currentColor();
-        setUpStrip(hues, HUES, true);
-        updateShades();
+        setUpStrip(hues, () -> HUES, true);
+        shadeGradient = setUpStrip(shades, this::shadeColors, false);
 
         books = Library.load(this);
         openLastPicture();
@@ -92,30 +94,30 @@ public class MainActivity extends AppCompatActivity {
     // ── Color strips ─────────────────────────────────────────────────────────
 
     @SuppressLint("ClickableViewAccessibility")  // a strip is dragged, not clicked
-    private void setUpStrip(ImageView strip, int[] colors, boolean setsShadeBase) {
-        strip.setImageDrawable(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, colors));
+    private GradientDrawable setUpStrip(ImageView strip, Supplier<int[]> colors, boolean setsShadeBase) {
+        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, colors.get());
+        strip.setImageDrawable(gradient);
         strip.setScaleType(ImageView.ScaleType.FIT_XY);
         strip.setOnTouchListener((v, event) -> {
             int action = event.getActionMasked();
             if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) && v.getHeight() > 0) {
-                float fromBottom = 1f - Math.max(0f, Math.min(1f, event.getY() / v.getHeight()));
-                int color = Gradients.colorAt(colors, fromBottom);
+                float fromBottom = 1f - event.getY() / v.getHeight();
+                int color = Gradients.colorAt(colors.get(), fromBottom);
                 palette.pick(color);
-                if (setsShadeBase) {
-                    shadeBase = color;
-                    updateShades();
-                }
+                if (setsShadeBase) setShadeBase(color);
             }
             return true;
         });
+        return gradient;
     }
 
     private int[] shadeColors() {
         return new int[]{Color.BLACK, shadeBase, Color.WHITE};
     }
 
-    private void updateShades() {
-        setUpStrip(shades, shadeColors(), false);
+    private void setShadeBase(int color) {
+        shadeBase = color;
+        shadeGradient.setColors(shadeColors());  // redraws the strip in place
     }
 
     private void setColorsShown(boolean shown) {
@@ -349,7 +351,7 @@ public class MainActivity extends AppCompatActivity {
         strip.setOnTouchListener((v, event) -> {
             int action = event.getActionMasked();
             if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) && v.getHeight() > 0) {
-                float fromBottom = 1f - Math.max(0f, Math.min(1f, event.getY() / v.getHeight()));
+                float fromBottom = 1f - event.getY() / v.getHeight();
                 pickGray(Gradients.colorAt(grays, fromBottom));
             }
             return true;
@@ -382,8 +384,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void pickGray(int gray) {
         palette.pick(gray);
-        shadeBase = gray;
-        updateShades();
+        setShadeBase(gray);
     }
 
     private void showHelp() {

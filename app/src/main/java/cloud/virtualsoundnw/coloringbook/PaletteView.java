@@ -14,34 +14,22 @@ import androidx.annotation.Nullable;
 
 /**
  * A row of color boxes: the current color first, in a wider box, then the colors used
- * most recently. Tapping a recent color makes it current.
- *
- * A color picked from the strips replaces the current one. Once the current color has
- * painted something, the next pick moves it into the recent colors instead, so dragging
- * along a strip doesn't fill the row with shades nobody used.
+ * most recently. Tapping a recent color makes it current. The rules for which colors stay
+ * in the row are in {@link Palette}.
  */
 public class PaletteView extends View {
 
-    /** Told when the current color changes. */
-    interface Listener {
-        void onCurrentColorChanged(int color);
-    }
-
-    static final int RECENT = 8;
     private static final int CURRENT_WIDTH = 2;  // the current box, in box widths
     private static final String PREFS = "palette";
 
+    private static final int DEFAULT_CURRENT = 0xFFF44336;
     private static final int[] DEFAULT_RECENT = {
             0xFFFF9800, 0xFFFFEB3B, 0xFF4CAF50, 0xFF03A9F4,
             0xFF3F51B5, 0xFF9C27B0, 0xFFE91E63, 0xFF795548,
     };
 
-    private int current = 0xFFF44336;
-    private final int[] recent = DEFAULT_RECENT.clone();
-    /** The current color has painted something since it was picked. */
-    private boolean currentUsed = true;
+    private final Palette palette;
     private int touchedBox = -1;
-    @Nullable private Listener listener;
 
     private final float density;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -57,60 +45,40 @@ public class PaletteView extends View {
         density = getResources().getDisplayMetrics().density;
         outline.setStyle(Paint.Style.STROKE);
         outline.setColor(Color.BLACK);
-        restore();
+        palette = restore();
         setContentDescription(context.getString(R.string.palette_description));
     }
 
-    void setListener(@Nullable Listener listener) {
-        this.listener = listener;
-    }
-
     int currentColor() {
-        return current;
+        return palette.current();
     }
 
-    /** The color to paint with; marks it as used. */
+    /** The color to paint with. */
     int takeCurrentColor() {
-        currentUsed = true;
-        return current;
+        return palette.take();
     }
 
     /** Makes a color picked from a strip or swatch the current one. */
     void pick(int color) {
-        if (currentUsed && color != current) {
-            System.arraycopy(recent, 0, recent, 1, RECENT - 1);
-            recent[0] = current;
-            currentUsed = false;
-        }
-        current = color;
-        changed();
-    }
-
-    /** Swaps recent color {@code i} with the current one. */
-    void select(int i) {
-        int chosen = recent[i];
-        System.arraycopy(recent, 0, recent, 1, i);
-        recent[0] = current;
-        current = chosen;
+        palette.pick(color);
         changed();
     }
 
     private void changed() {
         save();
         invalidate();
-        if (listener != null) listener.onCurrentColorChanged(current);
     }
 
     // ── Drawing and touch ────────────────────────────────────────────────────
 
     private float unit() {
-        return (float) getWidth() / (CURRENT_WIDTH + RECENT);
+        return (float) getWidth() / (CURRENT_WIDTH + Palette.RECENT);
     }
 
     /** -1 for the current box, 0.. for recent colors. */
     private int boxAt(float x) {
         int units = (int) (x / unit());
-        return units < CURRENT_WIDTH ? -1 : Math.min(RECENT - 1, units - CURRENT_WIDTH);
+        return units < CURRENT_WIDTH ? -1 : Math.min(Palette.RECENT - 1, units - CURRENT_WIDTH);
     }
 
     @Override
@@ -123,11 +91,11 @@ public class PaletteView extends View {
         float bottom = getHeight() - gap;
 
         box.set(gap, top, CURRENT_WIDTH * unit - gap, bottom);
-        drawBox(canvas, current, 3 * density, radius);
-        for (int i = 0; i < RECENT; i++) {
+        drawBox(canvas, palette.current(), 3 * density, radius);
+        for (int i = 0; i < Palette.RECENT; i++) {
             float left = (CURRENT_WIDTH + i) * unit;
             box.set(left + gap, top, left + unit - gap, bottom);
-            drawBox(canvas, recent[i], 1.5f * density, radius);
+            drawBox(canvas, palette.recent(i), 1.5f * density, radius);
         }
     }
 
@@ -144,7 +112,10 @@ public class PaletteView extends View {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_MOVE:
                 int i = boxAt(event.getX());
-                if (i >= 0 && i != touchedBox) select(i);  // once per box while sliding
+                if (i >= 0 && i != touchedBox) {  // once per box while sliding
+                    palette.select(i);
+                    changed();
+                }
                 touchedBox = i;
                 return true;
             case MotionEvent.ACTION_UP:
@@ -160,7 +131,7 @@ public class PaletteView extends View {
     }
 
     @Override
-    public boolean performClick() {
+    public boolean performClick() {  // lint: a view that handles touches must override this
         return super.performClick();
     }
 
@@ -168,26 +139,28 @@ public class PaletteView extends View {
 
     private void save() {
         StringBuilder list = new StringBuilder();
-        for (int c : recent) {
+        for (int c : palette.recent()) {
             if (list.length() > 0) list.append(',');
             list.append(c);
         }
-        prefs().edit().putInt("current", current).putString("recent", list.toString()).apply();
+        prefs().edit().putInt("current", palette.current()).putString("recent", list.toString()).apply();
     }
 
-    private void restore() {
+    private Palette restore() {
         SharedPreferences prefs = prefs();
-        current = prefs.getInt("current", current);
+        int[] recent = DEFAULT_RECENT.clone();
         String saved = prefs.getString("recent", null);
-        if (saved == null) return;
-        String[] parts = saved.split(",");
-        for (int i = 0; i < RECENT && i < parts.length; i++) {
-            try {
-                recent[i] = Integer.parseInt(parts[i]);
-            } catch (NumberFormatException ignored) {
-                // keep the default for this box
+        if (saved != null) {
+            String[] parts = saved.split(",");
+            for (int i = 0; i < recent.length && i < parts.length; i++) {
+                try {
+                    recent[i] = Integer.parseInt(parts[i]);
+                } catch (NumberFormatException ignored) {
+                    // keep the default for this box
+                }
             }
         }
+        return new Palette(prefs.getInt("current", DEFAULT_CURRENT), recent);
     }
 
     private SharedPreferences prefs() {

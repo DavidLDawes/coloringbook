@@ -136,11 +136,6 @@ public class PictureView extends AppCompatImageView implements OnPhotoTapListene
         colorSource = source;
     }
 
-    /** True once a picture is showing; taps and commands are ignored before that. */
-    boolean isReady() {
-        return ready;
-    }
-
     // ── Loading ──────────────────────────────────────────────────────────────
 
     void load(Book book, Book.Picture picture) {
@@ -409,19 +404,21 @@ public class PictureView extends AppCompatImageView implements OnPhotoTapListene
             callback.onShareReady(null);
             return;
         }
-        Picture picture = drawable.getPicture();
-        float scale = (float) (SHARE_WIDTH - 2 * SHARE_MARGIN) / Math.max(1, picture.getWidth());
-        int height = Math.round(picture.getHeight() * scale) + 2 * SHARE_MARGIN;
-        Bitmap bitmap = Bitmap.createBitmap(SHARE_WIDTH, height, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(Color.WHITE);
-        canvas.drawPicture(picture, new RectF(SHARE_MARGIN, SHARE_MARGIN,
-                SHARE_WIDTH - SHARE_MARGIN, height - SHARE_MARGIN));
-
+        // A copy, because a tap re-records the view's picture while this one is drawn.
+        final Picture picture = new Picture(drawable.getPicture());
         final Context context = getContext();
         FILES.execute(() -> {
             Uri uri = null;
+            Bitmap bitmap = null;
             try {
+                float scale = (float) (SHARE_WIDTH - 2 * SHARE_MARGIN) / Math.max(1, picture.getWidth());
+                int height = Math.round(picture.getHeight() * scale) + 2 * SHARE_MARGIN;
+                bitmap = Bitmap.createBitmap(SHARE_WIDTH, height, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(bitmap);
+                canvas.drawColor(Color.WHITE);
+                canvas.drawPicture(picture, new RectF(SHARE_MARGIN, SHARE_MARGIN,
+                        SHARE_WIDTH - SHARE_MARGIN, height - SHARE_MARGIN));
+
                 // One file, overwritten each time, so shared pictures don't pile up.
                 File file = new File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "coloring.png");
                 try (FileOutputStream out = new FileOutputStream(file)) {
@@ -431,7 +428,7 @@ public class PictureView extends AppCompatImageView implements OnPhotoTapListene
             } catch (Exception e) {
                 Log.e(TAG, "Saving the picture to share failed", e);
             } finally {
-                bitmap.recycle();
+                if (bitmap != null) bitmap.recycle();
             }
             final Uri result = uri;
             post(() -> callback.onShareReady(result));

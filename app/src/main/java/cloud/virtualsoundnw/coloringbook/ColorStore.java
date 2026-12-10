@@ -117,7 +117,7 @@ final class ColorStore extends SQLiteOpenHelper {
         }
     }
 
-    /** Forgets a picture's colors and file hash (for tests and removed books). */
+    /** Forgets a picture's colors and file hash. Only tests use it so far. */
     void forget(String picture) {
         SQLiteDatabase db = getWritableDatabase();
         db.delete(COLORS, PICTURE + " = ?", new String[]{picture});
